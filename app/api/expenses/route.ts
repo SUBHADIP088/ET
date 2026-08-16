@@ -7,17 +7,14 @@ export async function GET() {
   try {
     const client = await clientPromise;
     const db = client.db(DB_NAME);
-
     const expenses = await db
       .collection("expenses")
       .find({})
       .sort({ date: -1 })
       .toArray();
-
     return NextResponse.json(expenses);
   } catch (error) {
     console.error("Error fetching expenses:", error);
-
     return NextResponse.json(
       { error: "Failed to fetch expenses" },
       { status: 500 }
@@ -28,7 +25,6 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-
     const {
       title,
       amount,
@@ -36,6 +32,7 @@ export async function POST(request: Request) {
       description,
       date,
       paymentMethod,
+      showInWeeklyBudget,
     } = body;
 
     // Basic validation
@@ -47,7 +44,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-
     if (Number(amount) <= 0) {
       return NextResponse.json(
         {
@@ -67,6 +63,8 @@ export async function POST(request: Request) {
       description: description?.trim() || "",
       date: new Date(date),
       paymentMethod: paymentMethod || "Cash",
+      // Default to true if missing (for older records or generic additions)
+      showInWeeklyBudget: showInWeeklyBudget !== false, 
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -87,7 +85,6 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("Error creating expense:", error);
-
     return NextResponse.json(
       { error: "Failed to create expense" },
       { status: 500 }

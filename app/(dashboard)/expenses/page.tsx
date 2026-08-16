@@ -2,31 +2,29 @@
 
 import { useEffect, useState } from "react";
 import {
-  Plus,
-  Pencil,
-  Trash2,
-  X,
-  Wallet,
-  CalendarDays,
-  Tag,
-  FileText,
-  Clock,
-  ReceiptText,
-  ChevronDown,
+  Plus, Pencil, Trash2, X, Wallet, CalendarDays, Tag, FileText,
+  Clock, ReceiptText, ChevronDown, ArrowDownToLine, ArrowUpFromLine,
+  Utensils, Car, ShoppingBag, Receipt, Film, HeartPulse, GraduationCap, Plane, ShoppingCart
 } from "lucide-react";
 
 const CATEGORIES = [
-  "Food",
-  "Transport",
-  "Shopping",
-  "Bills",
-  "Entertainment",
-  "Healthcare",
-  "Education",
-  "Travel",
-  "Groceries",
-  "Other",
+  "Food", "Transport", "Shopping", "Bills", "Entertainment",
+  "Healthcare", "Education", "Travel", "Groceries", "Other",
 ];
+
+// Map categories to specific icons
+const CATEGORY_ICONS: Record<string, any> = {
+  "Food": Utensils,
+  "Transport": Car,
+  "Shopping": ShoppingBag,
+  "Bills": Receipt,
+  "Entertainment": Film,
+  "Healthcare": HeartPulse,
+  "Education": GraduationCap,
+  "Travel": Plane,
+  "Groceries": ShoppingCart,
+  "Other": Tag,
+};
 
 interface Expense {
   _id: string;
@@ -35,6 +33,8 @@ interface Expense {
   category: string;
   date: string;
   notes?: string;
+  type: "expense" | "income";
+  showInWeeklyBudget?: boolean;
 }
 
 interface ExpenseForm {
@@ -46,19 +46,21 @@ interface ExpenseForm {
   minute: string;
   ampm: "AM" | "PM";
   notes: string;
+  type: "expense" | "income";
+  showInWeeklyBudget: boolean;
 }
 
 function getInitialForm(): ExpenseForm {
   const now = new Date();
-  const date = now.toLocaleDateString('en-CA'); 
+  const date = now.toLocaleDateString('en-CA');
   
   let h = now.getHours();
   const ampm = h >= 12 ? "PM" : "AM";
-  h = h % 12 || 12; 
+  h = h % 12 || 12;
   
   const hour = String(h).padStart(2, '0');
   const minute = String(now.getMinutes()).padStart(2, '0');
-  
+
   return {
     title: "",
     amount: "",
@@ -68,30 +70,43 @@ function getInitialForm(): ExpenseForm {
     minute,
     ampm,
     notes: "",
+    type: "expense",
+    showInWeeklyBudget: true,
   };
 }
 
 export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
-  
   const [showModal, setShowModal] = useState(false);
+  
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [originalType, setOriginalType] = useState<"expense" | "income" | null>(null);
+  
   const [form, setForm] = useState<ExpenseForm>(getInitialForm());
   const [saving, setSaving] = useState(false);
-  
   const [selectedCategory, setSelectedCategory] = useState("All");
 
   /* =========================================
-     FETCH EXPENSES
+     FETCH EXPENSES & INCOME
   ========================================= */
-  async function fetchExpenses() {
+  async function fetchTransactions() {
     try {
       setLoading(true);
-      const response = await fetch("/api/expenses");
-      if (!response.ok) throw new Error("Failed to fetch expenses");
-      const data = await response.json();
-      setExpenses(data);
+      const [expenseRes, incomeRes] = await Promise.all([
+        fetch("/api/expenses"),
+        fetch("/api/income")
+      ]);
+
+      const expenseData = expenseRes.ok ? await expenseRes.json() : [];
+      const incomeData = incomeRes.ok ? await incomeRes.json() : [];
+
+      const combinedData: Expense[] = [
+        ...expenseData.map((e: any) => ({ ...e, type: "expense" })),
+        ...incomeData.map((i: any) => ({ ...i, category: i.source || "Income", type: "income" }))
+      ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      setExpenses(combinedData);
     } catch (error) {
       console.error(error);
     } finally {
@@ -100,7 +115,7 @@ export default function ExpensesPage() {
   }
 
   useEffect(() => {
-    fetchExpenses();
+    fetchTransactions();
   }, []);
 
   /* =========================================
@@ -108,12 +123,14 @@ export default function ExpensesPage() {
   ========================================= */
   function openAddModal() {
     setEditingId(null);
+    setOriginalType(null);
     setForm(getInitialForm());
     setShowModal(true);
   }
 
   function openEditModal(expense: Expense) {
     setEditingId(expense._id);
+    setOriginalType(expense.type);
     
     const d = new Date(expense.date);
     const date = d.toLocaleDateString('en-CA');
@@ -134,6 +151,8 @@ export default function ExpensesPage() {
       minute,
       ampm: ampm as "AM" | "PM",
       notes: expense.notes || "",
+      type: expense.type,
+      showInWeeklyBudget: expense.showInWeeklyBudget !== false, 
     });
     setShowModal(true);
   }
@@ -143,8 +162,9 @@ export default function ExpensesPage() {
     setShowModal(false);
     setTimeout(() => {
       setEditingId(null);
+      setOriginalType(null);
       setForm(getInitialForm());
-    }, 200); 
+    }, 200);
   }
 
   /* =========================================
@@ -152,7 +172,6 @@ export default function ExpensesPage() {
   ========================================= */
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
     if (!form.title.trim() || !form.amount || Number(form.amount) <= 0 || !form.category || !form.date) {
       alert("Please fill in all required fields correctly.");
       return;
@@ -168,29 +187,57 @@ export default function ExpensesPage() {
       const hourStr = String(h24).padStart(2, '0');
       const combinedDateTime = new Date(`${form.date}T${hourStr}:${form.minute}:00`);
 
-      const url = editingId ? `/api/expenses/${editingId}` : "/api/expenses";
-      const method = editingId ? "PUT" : "POST";
+      const payload = form.type === "income" 
+        ? {
+            title: form.title.trim(),
+            amount: Number(form.amount),
+            source: form.category,
+            description: form.notes.trim(),
+            date: combinedDateTime.toISOString(),
+          }
+        : {
+            title: form.title.trim(),
+            amount: Number(form.amount),
+            category: form.category,
+            description: form.notes.trim(),
+            date: combinedDateTime.toISOString(),
+            showInWeeklyBudget: form.showInWeeklyBudget,
+          };
 
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: form.title.trim(),
-          amount: Number(form.amount),
-          category: form.category,
-          date: combinedDateTime.toISOString(),
-          notes: form.notes.trim(),
-        }),
-      });
+      // Handle Collection Swapping natively
+      if (editingId && originalType && originalType !== form.type) {
+        const oldEndpoint = originalType === "income" ? "/api/income" : "/api/expenses";
+        const delRes = await fetch(`${oldEndpoint}/${editingId}`, { method: "DELETE" });
+        if (!delRes.ok) throw new Error("Failed to delete old record during type switch");
 
-      const data = await response.json();
-      if (!response.ok) {
-        alert(data.error || "Something went wrong");
-        return;
+        const newEndpoint = form.type === "income" ? "/api/income" : "/api/expenses";
+        const postRes = await fetch(newEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!postRes.ok) throw new Error("Failed to create new record during type switch");
+        
+      } else {
+        const endpoint = form.type === "income" ? "/api/income" : "/api/expenses";
+        const url = editingId ? `${endpoint}/${editingId}` : endpoint;
+        const method = editingId ? "PUT" : "POST";
+
+        const response = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (!response.ok) {
+          const data = await response.json();
+          alert(data.error || "Something went wrong");
+          return;
+        }
       }
 
       closeModal();
-      await fetchExpenses();
+      await fetchTransactions();
     } catch (error) {
       console.error(error);
       alert("Something went wrong. Please try again.");
@@ -202,33 +249,33 @@ export default function ExpensesPage() {
   /* =========================================
      DELETE
   ========================================= */
-  async function handleDelete(id: string) {
-    const confirmed = window.confirm("Are you sure you want to delete this expense?");
+  async function handleDelete(id: string, type: "expense" | "income") {
+    const confirmed = window.confirm("Are you sure you want to delete this transaction?");
     if (!confirmed) return;
 
     try {
-      const response = await fetch(`/api/expenses/${id}`, { method: "DELETE" });
+      const endpoint = type === "income" ? "/api/income" : "/api/expenses";
+      const response = await fetch(`${endpoint}/${id}`, { method: "DELETE" });
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "Failed to delete expense");
+        alert(data.error || "Failed to delete transaction");
         return;
       }
-      await fetchExpenses();
+      await fetchTransactions();
     } catch (error) {
       console.error(error);
       alert("Something went wrong");
     }
   }
 
-  /* =========================================
-     CALCULATIONS
-  ========================================= */
   const filteredExpenses = selectedCategory === "All"
     ? expenses
     : expenses.filter((expense) => expense.category === selectedCategory);
 
-  const totalSpent = filteredExpenses.reduce((total, expense) => total + Number(expense.amount), 0);
+  const totalSpent = filteredExpenses
+    .filter(e => e.type === "expense")
+    .reduce((total, expense) => total + Number(expense.amount), 0);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:space-y-8 sm:p-6 md:p-8">
@@ -237,10 +284,10 @@ export default function ExpensesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Expenses
+            Transactions
           </h1>
           <p className="mt-1 text-sm font-medium text-slate-500 sm:mt-2">
-            Track, manage, and review your daily spending.
+            Track, manage, and review your daily income and spending.
           </p>
         </div>
         <button
@@ -248,7 +295,7 @@ export default function ExpensesPage() {
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:bg-slate-800 active:scale-95 sm:w-auto"
         >
           <Plus size={18} strokeWidth={2.5} />
-          Add Expense
+          Add Transaction
         </button>
       </div>
 
@@ -262,11 +309,12 @@ export default function ExpensesPage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Filtered Expenses</p>
               <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                ₹{totalSpent.toLocaleString("en-IN")}
+                ₹ {totalSpent.toLocaleString("en-IN")}
               </p>
             </div>
           </div>
         </div>
+
         <div className="group relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 transition hover:shadow-md sm:p-6">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-110">
@@ -308,86 +356,114 @@ export default function ExpensesPage() {
           </div>
         </div>
 
-        {/* Expenses List */}
+        {/* List */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-12 text-slate-500">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
-            <p className="mt-3 text-sm font-bold">Loading expenses...</p>
+            <p className="mt-3 text-sm font-bold">Loading transactions...</p>
           </div>
         ) : filteredExpenses.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-300 ring-1 ring-inset ring-slate-100">
               <ReceiptText size={28} strokeWidth={2} />
             </div>
-            <p className="mt-4 text-base font-bold text-slate-900">No expenses found</p>
+            <p className="mt-4 text-base font-bold text-slate-900">No transactions found</p>
             <p className="mt-1 max-w-sm text-sm font-medium text-slate-500">
-              Get started by adding your first expense or try changing your category filter.
+              Get started by adding your first transaction or try changing your category filter.
             </p>
             <button
               onClick={openAddModal}
               className="mt-6 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800"
             >
-              Add Expense
+              Add Transaction
             </button>
           </div>
         ) : (
           <div className="divide-y divide-slate-50">
-            {filteredExpenses.map((expense) => (
-              <div key={expense._id} className="group flex flex-col gap-4 p-5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                
-                {/* Left side: Icon & Info */}
-                <div className="flex items-start gap-4 sm:items-center">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 transition-colors group-hover:bg-white group-hover:text-indigo-600 group-hover:ring-indigo-100">
-                    <Wallet size={20} strokeWidth={2.5} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900">{expense.title}</h3>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500">
-                      <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-slate-600">
-                        {expense.category}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <CalendarDays size={12} />
-                        {formatDateTime(expense.date)}
-                      </span>
-                    </div>
-                    {expense.notes && (
-                      <p className="mt-2 text-xs font-medium text-slate-500 line-clamp-1 max-w-md border-l-2 border-slate-200 pl-2">
-                        {expense.notes}
-                      </p>
-                    )}
-                  </div>
-                </div>
+            {filteredExpenses.map((expense) => {
+              const isIncome = expense.type === "income";
+              const excludeFromBudget = expense.showInWeeklyBudget === false;
+              
+              // Resolve Icons dynamically
+              const PrimaryIcon = isIncome ? ArrowDownToLine : (CATEGORY_ICONS[expense.category] || ReceiptText);
+              const BadgeIcon = CATEGORY_ICONS[expense.category] || Tag;
 
-                {/* Right side: Amount & Actions */}
-                <div className="flex items-center justify-between sm:shrink-0 sm:flex-col sm:items-end sm:gap-2">
-                  <p className="text-lg font-extrabold text-slate-900">
-                    - ₹{Number(expense.amount).toLocaleString("en-IN")}
-                  </p>
-                  <div className="flex gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                    <button
-                      onClick={() => openEditModal(expense)}
-                      className="rounded-lg p-2 text-slate-400 transition hover:bg-indigo-50 hover:text-indigo-600"
-                      title="Edit"
-                    >
-                      <Pencil size={16} strokeWidth={2.5} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(expense._id)}
-                      className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
-                      title="Delete"
-                    >
-                      <Trash2 size={16} strokeWidth={2.5} />
-                    </button>
+              return (
+                <div key={expense._id} className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 transition-all hover:bg-slate-50/80 sm:px-8 sm:py-6">
+                  
+                  {/* Left side: Icon & Info */}
+                  <div className="flex items-start gap-5 sm:items-center">
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition-colors ${
+                      isIncome ? 'bg-emerald-50 text-emerald-600 ring-emerald-200/50 group-hover:bg-emerald-100' : 'bg-slate-50 text-slate-600 ring-slate-200/50 group-hover:bg-slate-100'
+                    }`}>
+                      <PrimaryIcon size={20} strokeWidth={2.5} />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <h3 className="text-base font-bold text-slate-900 leading-tight">{expense.title}</h3>
+                      
+                      {/* Tags */}
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <span className="flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-slate-600">
+                          <BadgeIcon size={12} className="opacity-70" />
+                          {expense.category}
+                        </span>
+                        
+                        <span className={`rounded-md px-2 py-1 ${isIncome ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                          {expense.type}
+                        </span>
+                        
+                        {!isIncome && excludeFromBudget && (
+                          <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-700">
+                            Excluded from Budget
+                          </span>
+                        )}
+                        
+                        <span className="flex items-center gap-1.5 whitespace-nowrap text-slate-400">
+                          <Clock size={12} />
+                          {formatDateTime(expense.date)}
+                        </span>
+                      </div>
+                      
+                      {/* Notes Section */}
+                      {expense.notes && (
+                        <p className="mt-0.5 text-xs font-medium text-slate-500 line-clamp-2 leading-relaxed">
+                          {expense.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right side: Amount & Actions */}
+                  <div className="flex w-full items-center justify-between sm:w-auto sm:flex-col sm:items-end sm:gap-3">
+                    <p className={`text-xl font-black tracking-tight ${isIncome ? 'text-emerald-600' : 'text-slate-900'}`}>
+                      {isIncome ? "+" : "-"} ₹{Number(expense.amount).toLocaleString("en-IN")}
+                    </p>
+                    
+                    <div className="flex gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                      <button
+                        onClick={() => openEditModal(expense)}
+                        className="flex items-center justify-center rounded-xl bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600"
+                        title="Edit"
+                      >
+                        <Pencil size={16} strokeWidth={2.5} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(expense._id, expense.type)}
+                        className="flex items-center justify-center rounded-xl bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600"
+                        title="Delete"
+                      >
+                        <Trash2 size={16} strokeWidth={2.5} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* ================= PREMIUM MODAL ================= */}
+      {/* ================= MODAL ================= */}
       {showModal && (
         <div 
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/20 p-4 backdrop-blur-sm transition-all sm:items-center"
@@ -405,7 +481,7 @@ export default function ExpensesPage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-slate-900">
-                    {editingId ? "Edit Expense" : "New Expense"}
+                    {editingId ? "Edit Transaction" : "New Transaction"}
                   </h2>
                   <p className="text-xs font-medium text-slate-500">
                     {editingId ? "Update your transaction details." : "Enter the details of your transaction."}
@@ -424,6 +500,33 @@ export default function ExpensesPage() {
             {/* Modal Form */}
             <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
               
+              {/* Transaction Type Toggle */}
+              <div>
+                 <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Transaction Type
+                  </label>
+                  <div className="flex rounded-xl bg-slate-100 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, type: "expense" })}
+                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition-all ${
+                        form.type === "expense" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                      }`}
+                    >
+                      Expense
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, type: "income" })}
+                      className={`flex-1 rounded-lg py-2 text-sm font-bold transition-all ${
+                        form.type === "income" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                      }`}
+                    >
+                      Income
+                    </button>
+                  </div>
+              </div>
+
               {/* Title & Category Row */}
               <div className="grid gap-6 sm:grid-cols-2">
                 <div className="sm:col-span-2">
@@ -463,14 +566,25 @@ export default function ExpensesPage() {
 
                 <div>
                   <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Category
+                    {form.type === "income" ? "Source" : "Category"}
                   </label>
-                  <CustomSelect
-                    value={form.category}
-                    onChange={(val: string) => setForm({ ...form, category: val })}
-                    options={CATEGORIES}
-                    placeholder="Select category"
-                  />
+                  {form.type === "income" ? (
+                    <input
+                      type="text"
+                      required
+                      value={form.category}
+                      onChange={(e) => setForm({ ...form, category: e.target.value })}
+                      placeholder="e.g. Salary, Client"
+                      className="w-full rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400 placeholder:font-medium"
+                    />
+                  ) : (
+                    <CustomSelect
+                      value={form.category}
+                      onChange={(val: string) => setForm({ ...form, category: val })}
+                      options={CATEGORIES}
+                      placeholder="Select category"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -519,6 +633,25 @@ export default function ExpensesPage() {
                 />
               </div>
 
+              {/* Weekly Budget Toggle (Only for Expenses) */}
+              {form.type === "expense" && (
+                <div className="flex items-center gap-3">
+                  <label className="relative inline-flex cursor-pointer items-center">
+                    <input
+                      type="checkbox"
+                      className="peer sr-only"
+                      checked={form.showInWeeklyBudget}
+                      onChange={(e) => setForm({ ...form, showInWeeklyBudget: e.target.checked })}
+                    />
+                    <div className="h-6 w-11 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-5 after:w-5 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300"></div>
+                  </label>
+                  <div>
+                    <span className="block text-sm font-bold text-slate-700">Include in Weekly Budget</span>
+                    <span className="block text-[11px] text-slate-500">This expense will be counted in your weekly limits.</span>
+                  </div>
+                </div>
+              )}
+
               {/* Actions */}
               <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                 <button
@@ -534,7 +667,7 @@ export default function ExpensesPage() {
                   disabled={saving}
                   className="w-full rounded-xl bg-slate-900 px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-95 disabled:pointer-events-none disabled:opacity-50 sm:w-auto sm:py-2.5"
                 >
-                  {saving ? "Saving..." : editingId ? "Save Changes" : "Add Expense"}
+                  {saving ? "Saving..." : editingId ? "Save Changes" : "Save Transaction"}
                 </button>
               </div>
             </form>
@@ -558,6 +691,9 @@ interface CustomSelectProps {
 
 function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  
+  // Resolve icon for currently selected value
+  const SelectedIcon = CATEGORY_ICONS[value] || Icon || Tag;
 
   return (
     <div className="relative w-full min-w-0">
@@ -567,7 +703,7 @@ function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: Cus
         className="flex w-full items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-indigo-500"
       >
         <div className="flex items-center gap-3 overflow-hidden">
-          {Icon && <Icon size={16} className="shrink-0 text-slate-400" />}
+          <SelectedIcon size={16} className="shrink-0 text-slate-400" />
           <span className={`truncate ${value && value !== "All" ? "text-slate-900" : "text-slate-400 font-medium"}`}>
             {value === "All" ? "All Categories" : value || placeholder}
           </span>
@@ -579,18 +715,22 @@ function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: Cus
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
           <div className="absolute left-0 top-full z-50 mt-2 max-h-60 w-full animate-in fade-in zoom-in-95 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300">
-            {options.map((opt: string) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => { onChange(opt); setIsOpen(false); }}
-                className={`flex w-full items-center rounded-xl px-4 py-2.5 text-left text-sm font-bold transition-colors ${
-                  value === opt ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {opt === "All" ? "All Categories" : opt}
-              </button>
-            ))}
+            {options.map((opt: string) => {
+              const OptIcon = CATEGORY_ICONS[opt] || Tag;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => { onChange(opt); setIsOpen(false); }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-bold transition-colors ${
+                    value === opt ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {opt !== "All" && <OptIcon size={16} className={value === opt ? 'text-indigo-600' : 'text-slate-400'} />}
+                  {opt === "All" ? "All Categories" : opt}
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -610,7 +750,6 @@ interface CustomTimePickerProps {
 
 function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
-  
   const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
   const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
   const ampms = ["AM", "PM"];
@@ -684,7 +823,6 @@ function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProp
                 ))}
               </div>
             </div>
-
           </div>
         </>
       )}
@@ -697,18 +835,15 @@ function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProp
 ========================================= */
 function formatDateTime(dateString: string) {
   const d = new Date(dateString);
-  
   const dateObj = d.toLocaleDateString("en-IN", {
-    day: "numeric",
+    day: "2-digit",
     month: "short",
     year: "numeric",
   });
-  
   const timeObj = d.toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
   });
-
   return `${dateObj} • ${timeObj}`;
 }

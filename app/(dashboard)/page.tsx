@@ -1,54 +1,60 @@
-import SummaryCards from "@/components/dashboard/SummaryCards";
+"use client";
+
+import { useEffect, useState } from "react";
 import RecentTransactions from "@/components/dashboard/RecentTransactions";
+import SummaryCards from "@/components/dashboard/SummaryCards";
 
-interface Expense {
-  _id: string;
-  title: string;
-  amount: number;
-  category: string;
-  date: string;
-}
-
-interface DashboardData {
-  totalIncome: number;
-  totalExpense: number;
-  balance: number;
-  recentExpenses: Expense[];
-}
-
-async function getDashboardData(): Promise<DashboardData> {
-  // Use the Render URL or environment variable if available, otherwise fallback to localhost for development
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
-  
-  const response = await fetch(`${baseUrl}/api/dashboard`, {
-    cache: "no-store",
+export default function DashboardPage() {
+  const [data, setData] = useState({
+    totalIncome: 0,
+    totalExpense: 0,
+    balance: 0,
+    recentExpenses: []
   });
-  
-  if (!response.ok) throw new Error("Failed to fetch dashboard data");
-  return response.json();
-}
+  const [loading, setLoading] = useState(true);
 
-export default async function DashboardPage() {
-  const data = await getDashboardData();
-  
+  useEffect(() => {
+    async function fetchDashboardData() {
+      try {
+        const response = await fetch("/api/dashboard");
+        if (response.ok) {
+          const result = await response.json();
+          setData({
+            totalIncome: result.totalIncome || 0,
+            totalExpense: result.totalExpense || 0,
+            balance: result.balance || 0,
+            recentExpenses: result.recentExpenses || []
+          });
+        }
+      } catch (error) {
+        console.error("Failed to fetch dashboard data:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDashboardData();
+  }, []);
+
   return (
-    <div className="space-y-7 p-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-white">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-400">
-          Here&lsquo;s an overview of your finances.
-        </p>
+    <main className="min-h-screen p-6 bg-slate-50 text-slate-900">
+      <div className="flex flex-col gap-6 max-w-7xl mx-auto">
+        <h1 className="text-3xl font-bold">Dashboard</h1>
+        
+        {loading ? (
+          <div className="py-12 text-center text-slate-500 font-medium">Loading dashboard...</div>
+        ) : (
+          <>
+            <SummaryCards 
+              totalIncome={data.totalIncome} 
+              totalExpense={data.totalExpense} 
+              balance={data.balance} 
+            />
+            <div className="mt-8">
+              <RecentTransactions expenses={data.recentExpenses} />
+            </div>
+          </>
+        )}
       </div>
-      
-      <SummaryCards
-        totalIncome={data.totalIncome}
-        totalExpense={data.totalExpense}
-        balance={data.balance}
-      />
-      
-      <RecentTransactions expenses={data.recentExpenses} />
-    </div>
+    </main>
   );
 }

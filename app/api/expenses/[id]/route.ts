@@ -14,34 +14,28 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: "Invalid expense ID" },
         { status: 400 }
       );
     }
-
     const client = await clientPromise;
     const db = client.db(DB_NAME);
-
     const expense = await db
       .collection("expenses")
       .findOne({
         _id: new ObjectId(id),
       });
-
     if (!expense) {
       return NextResponse.json(
         { error: "Expense not found" },
         { status: 404 }
       );
     }
-
     return NextResponse.json(expense);
   } catch (error) {
     console.error(error);
-
     return NextResponse.json(
       { error: "Failed to fetch expense" },
       { status: 500 }
@@ -55,16 +49,13 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: "Invalid expense ID" },
         { status: 400 }
       );
     }
-
     const body = await request.json();
-
     const {
       title,
       amount,
@@ -72,6 +63,7 @@ export async function PUT(
       description,
       date,
       paymentMethod,
+      showInWeeklyBudget,
     } = body;
 
     if (!title || amount === undefined || !category || !date) {
@@ -82,19 +74,16 @@ export async function PUT(
         { status: 400 }
       );
     }
-
     const numericAmount = Number(amount);
-
     if (isNaN(numericAmount) || numericAmount <= 0) {
       return NextResponse.json(
         { error: "Amount must be greater than 0" },
         { status: 400 }
       );
     }
-
     const client = await clientPromise;
     const db = client.db(DB_NAME);
-
+    
     const updatedExpense = {
       title: title.trim(),
       amount: numericAmount,
@@ -102,36 +91,33 @@ export async function PUT(
       description: description?.trim() || "",
       date: new Date(date),
       paymentMethod: paymentMethod || "Cash",
+      showInWeeklyBudget: showInWeeklyBudget !== false, // Defaults to true
       updatedAt: new Date(),
     };
-
+    
     const result = await db.collection("expenses").updateOne(
       { _id: new ObjectId(id) },
       {
         $set: updatedExpense,
       }
     );
-
     if (result.matchedCount === 0) {
       return NextResponse.json(
         { error: "Expense not found" },
         { status: 404 }
       );
     }
-
     const expense = await db
       .collection("expenses")
       .findOne({
         _id: new ObjectId(id),
       });
-
     return NextResponse.json({
       message: "Expense updated successfully",
       expense,
     });
   } catch (error) {
     console.error(error);
-
     return NextResponse.json(
       { error: "Failed to update expense" },
       { status: 500 }
@@ -145,34 +131,28 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-
     if (!ObjectId.isValid(id)) {
       return NextResponse.json(
         { error: "Invalid expense ID" },
         { status: 400 }
       );
     }
-
     const client = await clientPromise;
     const db = client.db(DB_NAME);
-
     const result = await db.collection("expenses").deleteOne({
       _id: new ObjectId(id),
     });
-
     if (result.deletedCount === 0) {
       return NextResponse.json(
         { error: "Expense not found" },
         { status: 404 }
       );
     }
-
     return NextResponse.json({
       message: "Expense deleted successfully",
     });
   } catch (error) {
     console.error(error);
-
     return NextResponse.json(
       { error: "Failed to delete expense" },
       { status: 500 }
