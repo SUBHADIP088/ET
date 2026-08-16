@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
-import MonthlyBudget from "@/models/MonthlyBudget";
 
 // If you have a separate mongoose connection utility, import it. 
 // Otherwise, we can use the native MongoDB client for both.

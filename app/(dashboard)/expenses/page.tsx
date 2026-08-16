@@ -300,7 +300,7 @@ export default function ExpensesPage() {
           <div className="w-full sm:w-56">
             <CustomSelect
               value={selectedCategory}
-              onChange={setSelectedCategory}
+              onChange={(val: string) => setSelectedCategory(val)}
               options={["All", ...CATEGORIES]}
               icon={Tag}
               placeholder="Filter Category"
@@ -467,7 +467,7 @@ export default function ExpensesPage() {
                   </label>
                   <CustomSelect
                     value={form.category}
-                    onChange={(val) => setForm({ ...form, category: val })}
+                    onChange={(val: string) => setForm({ ...form, category: val })}
                     options={CATEGORIES}
                     placeholder="Select category"
                   />
@@ -499,7 +499,7 @@ export default function ExpensesPage() {
                       hour={form.hour} 
                       minute={form.minute} 
                       ampm={form.ampm} 
-                      onChange={(h, m, a) => setForm({ ...form, hour: h, minute: m, ampm: a })} 
+                      onChange={(h: string, m: string, a: "AM" | "PM") => setForm({ ...form, hour: h, minute: m, ampm: a })} 
                     />
                   </div>
                 </div>
@@ -548,7 +548,15 @@ export default function ExpensesPage() {
 /* =========================================
    CUSTOM DROPDOWN COMPONENT
 ========================================= */
-function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: any) {
+interface CustomSelectProps {
+  value: string;
+  onChange: (val: string) => void;
+  options: string[];
+  placeholder: string;
+  icon?: any;
+}
+
+function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -560,7 +568,7 @@ function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: any
       >
         <div className="flex items-center gap-3 overflow-hidden">
           {Icon && <Icon size={16} className="shrink-0 text-slate-400" />}
-          <span className={`truncate ${value ? "text-slate-900" : "text-slate-400 font-medium"}`}>
+          <span className={`truncate ${value && value !== "All" ? "text-slate-900" : "text-slate-400 font-medium"}`}>
             {value === "All" ? "All Categories" : value || placeholder}
           </span>
         </div>
@@ -593,7 +601,14 @@ function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: any
 /* =========================================
    CUSTOM TIME PICKER POPOVER
 ========================================= */
-function CustomTimePicker({ hour, minute, ampm, onChange }: any) {
+interface CustomTimePickerProps {
+  hour: string;
+  minute: string;
+  ampm: "AM" | "PM";
+  onChange: (h: string, m: string, a: "AM" | "PM") => void;
+}
+
+function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   
   const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -661,7 +676,7 @@ function CustomTimePicker({ hour, minute, ampm, onChange }: any) {
                   <button
                     key={a}
                     type="button"
-                    onClick={() => { onChange(hour, minute, a); setIsOpen(false); }}
+                    onClick={() => { onChange(hour, minute, a as "AM"|"PM"); setIsOpen(false); }}
                     className={`block w-full rounded-lg py-3 text-center text-sm font-bold transition-colors ${ampm === a ? 'bg-indigo-100 text-indigo-700 shadow-sm ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-200'}`}
                   >
                     {a}

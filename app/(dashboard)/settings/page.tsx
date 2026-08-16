@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Settings, User, Bell, Shield, Save } from "lucide-react";
+import {  User, Bell, Shield, Save } from "lucide-react";
 
 export default function SettingsPage() {
   const [name, setName] = useState("Subhadip ");
