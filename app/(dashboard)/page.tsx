@@ -17,9 +17,13 @@ interface DashboardData {
 }
 
 async function getDashboardData(): Promise<DashboardData> {
-  const response = await fetch("http://localhost:3000/api/dashboard", {
+  // Use the Render URL or environment variable if available, otherwise fallback to localhost for development
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
+  
+  const response = await fetch(`${baseUrl}/api/dashboard`, {
     cache: "no-store",
   });
+  
   if (!response.ok) throw new Error("Failed to fetch dashboard data");
   return response.json();
 }
