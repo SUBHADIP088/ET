@@ -58,7 +58,10 @@ function getInitialForm(): ExpenseForm {
   h = h % 12 || 12;
   
   const hour = String(h).padStart(2, '0');
-  const minute = String(now.getMinutes()).padStart(2, '0');
+  
+  // Round down to nearest 10-minute interval
+  const roundedMinute = Math.floor(now.getMinutes() / 10) * 10;
+  const minute = String(roundedMinute).padStart(2, '0');
 
   return {
     title: "",
@@ -191,6 +194,17 @@ export default function TransactionsPage() {
     fetchTransactions();
   }, []);
 
+  useEffect(() => {
+    if (showModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    // Cleanup function if component unmounts
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showModal]);
   /* =========================================
      OPEN MODALS
   ========================================= */
@@ -213,7 +227,10 @@ export default function TransactionsPage() {
     h = h % 12 || 12;
     
     const hour = String(h).padStart(2, '0');
-    const minute = String(d.getMinutes()).padStart(2, '0');
+    
+    // Round to nearest 10-min for edit form consistency
+    const roundedMinute = Math.floor(d.getMinutes() / 10) * 10;
+    const minute = String(roundedMinute).padStart(2, '0');
 
     setForm({
       title: expense.title,
@@ -721,7 +738,7 @@ export default function TransactionsPage() {
                   
                   {/* Stable Native Date Input */}
                   <div className="relative flex-1 min-w-0">
-                    <CalendarDays className="w-4 h-4 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="date"
                       required
@@ -874,7 +891,10 @@ interface CustomTimePickerProps {
 function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
-  const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+  
+  // 10-Minute Intervals
+  const minutes = Array.from({ length: 6 }, (_, i) => String(i * 10).padStart(2, '0'));
+  
   const ampms = ["AM", "PM"];
 
   return (

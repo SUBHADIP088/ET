@@ -2,22 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  CalendarDays,
-  TrendingDown,
-  PiggyBank,
-  Target,
-  AlertCircle,
-  CheckCircle2,
-  Calendar,
-  BarChart3,
-  Wallet,
-  Plus,
-  ReceiptText,
-  X,
-  ChevronDown,
-  Clock,
-  Tag,
-  Info
+  CalendarDays, TrendingDown, PiggyBank, Target, AlertCircle, CheckCircle2,
+  Calendar, BarChart3, Wallet, Plus, ReceiptText, X, ChevronDown, Clock, Tag, Info,
+  Utensils, Car, ShoppingBag, Receipt, Film, HeartPulse, GraduationCap, Plane, ShoppingCart, ArrowDownToLine, ArrowUpFromLine
 } from "lucide-react";
 
 // --- Types ---
@@ -78,6 +65,19 @@ const CATEGORIES = [
   "Healthcare", "Education", "Travel", "Groceries", "Other",
 ];
 
+const CATEGORY_ICONS: Record<string, any> = {
+  "Food": Utensils,
+  "Transport": Car,
+  "Shopping": ShoppingBag,
+  "Bills": Receipt,
+  "Entertainment": Film,
+  "Healthcare": HeartPulse,
+  "Education": GraduationCap,
+  "Travel": Plane,
+  "Groceries": ShoppingCart,
+  "Other": Tag,
+};
+
 type View = "summary" | "calendar" | "yearly";
 
 // Form initializer supporting a specific date
@@ -95,7 +95,10 @@ function getInitialForm(passedDate?: Date): ExpenseForm {
   h = h % 12 || 12;
   
   const hour = String(h).padStart(2, '0');
-  const minute = String(new Date().getMinutes()).padStart(2, '0');
+  
+  // Round down to nearest 10-minute interval
+  const roundedMinute = Math.floor(new Date().getMinutes() / 10) * 10;
+  const minute = String(roundedMinute).padStart(2, '0');
 
   return {
     title: "",
@@ -136,6 +139,17 @@ export default function AnalyticsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedYear, selectedMonth]);
 
+  useEffect(() => {
+    if (showModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    // Cleanup function if component unmounts
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showModal]);
   async function loadData() {
     try {
       setLoading(true);
@@ -247,7 +261,6 @@ export default function AnalyticsPage() {
   function getDaySpent(date: Date) {
     return expenses
       .filter((expense) => {
-        // Only count if it's supposed to be in the budget/calendar total visually
         if (expense.showInWeeklyBudget === false) return false;
         const expenseDate = new Date(expense.date);
         return (
@@ -587,30 +600,34 @@ export default function AnalyticsPage() {
                 </div>
               </div>
               <div className="divide-y divide-slate-50">
-                {excludedExpenses.map((expense) => (
-                  <div key={expense._id} className="flex flex-col sm:flex-row sm:items-center justify-between p-5 transition-colors hover:bg-slate-50/80 sm:p-6 sm:px-8 gap-4">
-                    <div className="flex items-start gap-4 sm:items-center">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500 ring-1 ring-inset ring-slate-200">
-                        <Tag size={16} strokeWidth={2.5} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-slate-900">{expense.title}</p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-600">{expense.category}</span>
-                          <span className="flex items-center gap-1">
-                            <CalendarDays size={12} />
-                            {new Date(expense.date).toLocaleDateString("en-IN", { month: 'short', day: 'numeric', year: 'numeric' })}
-                          </span>
+                {excludedExpenses.map((expense) => {
+                  const CategoryIcon = CATEGORY_ICONS[expense.category] || Tag;
+
+                  return (
+                    <div key={expense._id} className="flex flex-col sm:flex-row sm:items-center justify-between p-5 transition-colors hover:bg-slate-50/80 sm:p-6 sm:px-8 gap-4">
+                      <div className="flex items-start gap-4 sm:items-center">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-50 text-slate-500 ring-1 ring-inset ring-slate-200">
+                          <CategoryIcon size={16} strokeWidth={2.5} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">{expense.title}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-600">{expense.category}</span>
+                            <span className="flex items-center gap-1">
+                              <CalendarDays className="w-3 h-3" />
+                              {new Date(expense.date).toLocaleDateString("en-IN", { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                          </div>
                         </div>
                       </div>
+                      <div className="text-left sm:text-right">
+                        <p className="text-base font-extrabold text-slate-900">
+                          ₹ {Number(expense.amount).toLocaleString("en-IN")}
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-left sm:text-right">
-                      <p className="text-base font-extrabold text-slate-900">
-                        ₹ {Number(expense.amount).toLocaleString("en-IN")}
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -944,19 +961,30 @@ function formatDate(date: string) {
 
 function CustomSelect({ value, onChange, options, placeholder }: { value: string; onChange: (val: string) => void; options: string[]; placeholder: string; }) {
   const [isOpen, setIsOpen] = useState(false);
+  const SelectedIcon = CATEGORY_ICONS[value] || Tag;
+
   return (
     <div className="relative w-full min-w-0">
       <button type="button" onClick={() => setIsOpen(!isOpen)} className="flex w-full items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-100 focus:bg-white focus:ring-2 focus:ring-indigo-500">
-        <span className={`truncate ${value ? "text-slate-900" : "text-slate-400 font-medium"}`}>{value || placeholder}</span>
+        <div className="flex items-center gap-3 overflow-hidden">
+          <SelectedIcon size={16} className="shrink-0 text-slate-400" />
+          <span className={`truncate ${value ? "text-slate-900" : "text-slate-400 font-medium"}`}>{value || placeholder}</span>
+        </div>
         <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
       </button>
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
           <div className="absolute left-0 top-full z-50 mt-2 max-h-60 w-full animate-in fade-in zoom-in-95 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-slate-900/5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300">
-            {options.map((opt) => (
-              <button key={opt} type="button" onClick={() => { onChange(opt); setIsOpen(false); }} className={`flex w-full items-center rounded-xl px-4 py-2.5 text-left text-sm font-bold transition-colors ${value === opt ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}>{opt}</button>
-            ))}
+            {options.map((opt) => {
+              const OptIcon = CATEGORY_ICONS[opt] || Tag;
+              return (
+                <button key={opt} type="button" onClick={() => { onChange(opt); setIsOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-bold transition-colors ${value === opt ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}>
+                  {opt !== "All" && <OptIcon size={16} className={value === opt ? 'text-indigo-600' : 'text-slate-400'} />}
+                  {opt === "All" ? "All Categories" : opt}
+                </button>
+              )
+            })}
           </div>
         </>
       )}
@@ -967,7 +995,10 @@ function CustomSelect({ value, onChange, options, placeholder }: { value: string
 function CustomTimePicker({ hour, minute, ampm, onChange }: { hour: string; minute: string; ampm: "AM" | "PM"; onChange: (h: string, m: string, a: "AM" | "PM") => void; }) {
   const [isOpen, setIsOpen] = useState(false);
   const hours = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
-  const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+  
+  // Update: Generate array of 6 items multiplied by 10 (00, 10, 20, 30, 40, 50)
+  const minutes = Array.from({ length: 6 }, (_, i) => String(i * 10).padStart(2, '0'));
+  
   const ampms = ["AM", "PM"];
 
   return (

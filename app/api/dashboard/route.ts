@@ -22,10 +22,11 @@ export async function GET() {
     const recentIncomes = await db.collection("income").find({}).sort({ date: -1 }).limit(10).toArray();
 
     // Combine, map types, and sort descending
+    // Added explicit ': any' types here so TypeScript knows these documents have a 'date' property
     const combinedTransactions = [
-      ...recentExpenses.map(e => ({ ...e, type: "expense" })),
-      ...recentIncomes.map(i => ({ ...i, category: i.source || "Income", type: "income" }))
-    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      ...recentExpenses.map((e: any) => ({ ...e, type: "expense" })),
+      ...recentIncomes.map((i: any) => ({ ...i, category: i.source || "Income", type: "income" }))
+    ].sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
      .slice(0, 10); // Return top 10 combined
 
     const totalIncome = incomeResult[0]?.total || 0;
