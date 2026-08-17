@@ -9,7 +9,7 @@ export default function DashboardPage() {
     totalIncome: 0,
     totalExpense: 0,
     balance: 0,
-    recentExpenses: []
+    recentTransactions: []
   });
   const [loading, setLoading] = useState(true);
 
@@ -23,7 +23,7 @@ export default function DashboardPage() {
             totalIncome: result.totalIncome || 0,
             totalExpense: result.totalExpense || 0,
             balance: result.balance || 0,
-            recentExpenses: result.recentExpenses || []
+            recentTransactions: result.recentTransactions || []
           });
         }
       } catch (error) {
@@ -50,7 +50,7 @@ export default function DashboardPage() {
               balance={data.balance} 
             />
             <div className="mt-8">
-              <RecentTransactions expenses={data.recentExpenses} />
+              <RecentTransactions transactions={data.recentTransactions} />
             </div>
           </>
         )}

@@ -6,7 +6,7 @@ import { LayoutDashboard, Receipt, BarChart3, Settings, Wallet, X } from "lucide
 
 const menuItems = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Expenses", href: "/expenses", icon: Receipt },
+  { name: "Transactions", href: "/expenses", icon: Receipt }, // Renamed here
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
@@ -22,10 +22,11 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsO
           onClick={() => setIsOpen(false)}
         />
       )}
-
+      
       <aside className={`fixed left-0 top-0 z-50 flex h-screen w-64 flex-col border-r border-slate-200/80 bg-white transition-transform duration-300 ${
         isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
       }`}>
+        
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-sm">
@@ -50,6 +51,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsO
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            
             return (
               <Link
                 key={item.name}
@@ -76,6 +78,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen: boolean; setIsO
             </p>
           </div>
         </div>
+        
       </aside>
     </>
   );

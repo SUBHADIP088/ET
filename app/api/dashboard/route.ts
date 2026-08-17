@@ -8,53 +8,25 @@ export async function GET() {
     const client = await clientPromise;
     const db = client.db(DB_NAME);
 
-    const incomeResult = await db
-      .collection("income")
-      .aggregate([
-        {
-          $group: {
-            _id: null,
-            total: { $sum: "$amount" },
-          },
-        },
-      ])
-      .toArray();
+    // Calculate Totals
+    const incomeResult = await db.collection("income").aggregate([{ $group: { _id: null, total: { $sum: "$amount" } } }]).toArray();
+    const expenseResult = await db.collection("expenses").aggregate([{ $group: { _id: null, total: { $sum: "$amount" } } }]).toArray();
+    
+    const categoryBreakdown = await db.collection("expenses").aggregate([
+      { $group: { _id: "$category", amount: { $sum: "$amount" } } },
+      { $sort: { amount: -1 } },
+    ]).toArray();
 
-    const expenseResult = await db
-      .collection("expenses")
-      .aggregate([
-        {
-          $group: {
-            _id: null,
-            total: { $sum: "$amount" },
-          },
-        },
-      ])
-      .toArray();
+    // Fetch Recents from BOTH collections
+    const recentExpenses = await db.collection("expenses").find({}).sort({ date: -1 }).limit(10).toArray();
+    const recentIncomes = await db.collection("income").find({}).sort({ date: -1 }).limit(10).toArray();
 
-    const categoryBreakdown = await db
-      .collection("expenses")
-      .aggregate([
-        {
-          $group: {
-            _id: "$category",
-            amount: { $sum: "$amount" },
-          },
-        },
-        {
-          $sort: {
-            amount: -1,
-          },
-        },
-      ])
-      .toArray();
-
-    const recentExpenses = await db
-      .collection("expenses")
-      .find({})
-      .sort({ date: -1 })
-      .limit(5)
-      .toArray();
+    // Combine, map types, and sort descending
+    const combinedTransactions = [
+      ...recentExpenses.map(e => ({ ...e, type: "expense" })),
+      ...recentIncomes.map(i => ({ ...i, category: i.source || "Income", type: "income" }))
+    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+     .slice(0, 10); // Return top 10 combined
 
     const totalIncome = incomeResult[0]?.total || 0;
     const totalExpense = expenseResult[0]?.total || 0;
@@ -64,11 +36,10 @@ export async function GET() {
       totalExpense,
       balance: totalIncome - totalExpense,
       categoryBreakdown,
-      recentExpenses,
+      recentTransactions: combinedTransactions,
     });
   } catch (error) {
     console.error(error);
-
     return NextResponse.json(
       { error: "Failed to fetch dashboard data" },
       { status: 500 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  Plus, Pencil, Trash2, X, Wallet, CalendarDays, Tag, FileText,
+  Plus, Pencil, Trash2, X, CalendarDays, Tag,
   Clock, ReceiptText, ChevronDown, ArrowDownToLine, ArrowUpFromLine,
   Utensils, Car, ShoppingBag, Receipt, Film, HeartPulse, GraduationCap, Plane, ShoppingCart
 } from "lucide-react";
@@ -12,7 +12,6 @@ const CATEGORIES = [
   "Healthcare", "Education", "Travel", "Groceries", "Other",
 ];
 
-// Map categories to specific icons
 const CATEGORY_ICONS: Record<string, any> = {
   "Food": Utensils,
   "Transport": Car,
@@ -75,7 +74,72 @@ function getInitialForm(): ExpenseForm {
   };
 }
 
-export default function ExpensesPage() {
+// Grouping Function (Month -> Week -> Day with Totals)
+function groupTransactions(transactions: Expense[]) {
+  const grouped: {
+    month: string;
+    incomeTotal: number;
+    expenseTotal: number;
+    weeks: {
+      week: string;
+      incomeTotal: number;
+      expenseTotal: number;
+      days: {
+        day: string;
+        incomeTotal: number;
+        expenseTotal: number;
+        transactions: Expense[];
+      }[];
+    }[];
+  }[] = [];
+
+  transactions.forEach(txn => {
+    const d = new Date(txn.date);
+    const monthName = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+    const dayOfWeek = d.getDay() === 0 ? 6 : d.getDay() - 1;
+    const weekStart = new Date(d);
+    weekStart.setDate(d.getDate() - dayOfWeek);
+    const weekName = `Week of ${weekStart.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}`;
+
+    const dayName = d.toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric' });
+
+    let monthGroup = grouped.find(m => m.month === monthName);
+    if (!monthGroup) {
+      monthGroup = { month: monthName, incomeTotal: 0, expenseTotal: 0, weeks: [] };
+      grouped.push(monthGroup);
+    }
+
+    let weekGroup = monthGroup.weeks.find(w => w.week === weekName);
+    if (!weekGroup) {
+      weekGroup = { week: weekName, incomeTotal: 0, expenseTotal: 0, days: [] };
+      monthGroup.weeks.push(weekGroup);
+    }
+
+    let dayGroup = weekGroup.days.find(dy => dy.day === dayName);
+    if (!dayGroup) {
+      dayGroup = { day: dayName, incomeTotal: 0, expenseTotal: 0, transactions: [] };
+      weekGroup.days.push(dayGroup);
+    }
+
+    const amt = Number(txn.amount) || 0;
+    if (txn.type === "income") {
+      monthGroup.incomeTotal += amt;
+      weekGroup.incomeTotal += amt;
+      dayGroup.incomeTotal += amt;
+    } else {
+      monthGroup.expenseTotal += amt;
+      weekGroup.expenseTotal += amt;
+      dayGroup.expenseTotal += amt;
+    }
+
+    dayGroup.transactions.push(txn);
+  });
+
+  return grouped;
+}
+
+export default function TransactionsPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -86,6 +150,15 @@ export default function ExpensesPage() {
   const [form, setForm] = useState<ExpenseForm>(getInitialForm());
   const [saving, setSaving] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
+
+  // State to manage collapsible accordions (defaults to false meaning CLOSED)
+  const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
+  const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
+  const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
+
+  function toggleMonth(month: string) { setExpandedMonths(prev => ({ ...prev, [month]: !prev[month] })); }
+  function toggleWeek(weekKey: string) { setExpandedWeeks(prev => ({ ...prev, [weekKey]: !prev[weekKey] })); }
+  function toggleDay(dayKey: string) { setExpandedDays(prev => ({ ...prev, [dayKey]: !prev[dayKey] })); }
 
   /* =========================================
      FETCH EXPENSES & INCOME
@@ -204,7 +277,6 @@ export default function ExpensesPage() {
             showInWeeklyBudget: form.showInWeeklyBudget,
           };
 
-      // Handle Collection Swapping natively
       if (editingId && originalType && originalType !== form.type) {
         const oldEndpoint = originalType === "income" ? "/api/income" : "/api/expenses";
         const delRes = await fetch(`${oldEndpoint}/${editingId}`, { method: "DELETE" });
@@ -273,9 +345,8 @@ export default function ExpensesPage() {
     ? expenses
     : expenses.filter((expense) => expense.category === selectedCategory);
 
-  const totalSpent = filteredExpenses
-    .filter(e => e.type === "expense")
-    .reduce((total, expense) => total + Number(expense.amount), 0);
+  // Apply grouping to the filtered list
+  const groupedData = groupTransactions(filteredExpenses);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:space-y-8 sm:p-6 md:p-8">
@@ -297,37 +368,6 @@ export default function ExpensesPage() {
           <Plus size={18} strokeWidth={2.5} />
           Add Transaction
         </button>
-      </div>
-
-      {/* ================= SUMMARY CARDS ================= */}
-      <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
-        <div className="group relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 transition hover:shadow-md sm:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition-transform group-hover:scale-110">
-              <Wallet size={24} strokeWidth={2.5} />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Total Filtered Expenses</p>
-              <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                ₹ {totalSpent.toLocaleString("en-IN")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="group relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 transition hover:shadow-md sm:p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 transition-transform group-hover:scale-110">
-              <FileText size={24} strokeWidth={2.5} />
-            </div>
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Number of Records</p>
-              <p className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                {filteredExpenses.length}
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
 
       {/* ================= LIST & FILTER ================= */}
@@ -356,7 +396,7 @@ export default function ExpensesPage() {
           </div>
         </div>
 
-        {/* List */}
+        {/* Nested Grouped List */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-12 text-slate-500">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
@@ -371,91 +411,175 @@ export default function ExpensesPage() {
             <p className="mt-1 max-w-sm text-sm font-medium text-slate-500">
               Get started by adding your first transaction or try changing your category filter.
             </p>
-            <button
-              onClick={openAddModal}
-              className="mt-6 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800"
-            >
+            <button onClick={openAddModal} className="mt-6 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">
               Add Transaction
             </button>
           </div>
         ) : (
-          <div className="divide-y divide-slate-50">
-            {filteredExpenses.map((expense) => {
-              const isIncome = expense.type === "income";
-              const excludeFromBudget = expense.showInWeeklyBudget === false;
-              
-              // Resolve Icons dynamically
-              const PrimaryIcon = isIncome ? ArrowDownToLine : (CATEGORY_ICONS[expense.category] || ReceiptText);
-              const BadgeIcon = CATEGORY_ICONS[expense.category] || Tag;
+          <div className="p-4 sm:p-8 space-y-10">
+            {groupedData.map((month) => {
+              const isMonthOpen = !!expandedMonths[month.month]; // Default False
 
               return (
-                <div key={expense._id} className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 transition-all hover:bg-slate-50/80 sm:px-8 sm:py-6">
+                <div key={month.month} className="space-y-4">
                   
-                  {/* Left side: Icon & Info */}
-                  <div className="flex items-start gap-5 sm:items-center">
-                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition-colors ${
-                      isIncome ? 'bg-emerald-50 text-emerald-600 ring-emerald-200/50 group-hover:bg-emerald-100' : 'bg-slate-50 text-slate-600 ring-slate-200/50 group-hover:bg-slate-100'
-                    }`}>
-                      <PrimaryIcon size={20} strokeWidth={2.5} />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <h3 className="text-base font-bold text-slate-900 leading-tight">{expense.title}</h3>
-                      
-                      {/* Tags */}
-                      <div className="flex flex-wrap items-center gap-2 text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
-                        <span className="flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 text-slate-600">
-                          <BadgeIcon size={12} className="opacity-70" />
-                          {expense.category}
-                        </span>
-                        
-                        <span className={`rounded-md px-2 py-1 ${isIncome ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                          {expense.type}
-                        </span>
-                        
-                        {!isIncome && excludeFromBudget && (
-                          <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-700">
-                            Excluded from Budget
-                          </span>
-                        )}
-                        
-                        <span className="flex items-center gap-1.5 whitespace-nowrap text-slate-400">
-                          <Clock size={12} />
-                          {formatDateTime(expense.date)}
-                        </span>
+                  {/* MONTH HEADER (Collapsible) */}
+                  <div 
+                    onClick={() => toggleMonth(month.month)}
+                    className="sticky top-0 z-10 flex cursor-pointer items-center justify-between border-b border-slate-100 bg-white/90 pb-3 pt-2 backdrop-blur transition-colors hover:bg-slate-50/50"
+                  >
+                    <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900">{month.month}</h3>
+                    
+                    {/* Amount Totals & Toggle */}
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold">
+                        {month.incomeTotal > 0 && <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-600">+ ₹{month.incomeTotal.toLocaleString("en-IN")}</span>}
+                        {month.expenseTotal > 0 && <span className="rounded bg-rose-50 px-2 py-0.5 text-rose-600">- ₹{month.expenseTotal.toLocaleString("en-IN")}</span>}
                       </div>
-                      
-                      {/* Notes Section */}
-                      {expense.notes && (
-                        <p className="mt-0.5 text-xs font-medium text-slate-500 line-clamp-2 leading-relaxed">
-                          {expense.notes}
-                        </p>
-                      )}
+                      <div className={`flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-transform duration-300 ${isMonthOpen ? "rotate-180" : ""}`}>
+                        <ChevronDown size={18} />
+                      </div>
                     </div>
                   </div>
 
-                  {/* Right side: Amount & Actions */}
-                  <div className="flex w-full items-center justify-between sm:w-auto sm:flex-col sm:items-end sm:gap-3">
-                    <p className={`text-xl font-black tracking-tight ${isIncome ? 'text-emerald-600' : 'text-slate-900'}`}>
-                      {isIncome ? "+" : "-"} ₹{Number(expense.amount).toLocaleString("en-IN")}
-                    </p>
-                    
-                    <div className="flex gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
-                      <button
-                        onClick={() => openEditModal(expense)}
-                        className="flex items-center justify-center rounded-xl bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600"
-                        title="Edit"
-                      >
-                        <Pencil size={16} strokeWidth={2.5} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(expense._id, expense.type)}
-                        className="flex items-center justify-center rounded-xl bg-slate-100 p-2 text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600"
-                        title="Delete"
-                      >
-                        <Trash2 size={16} strokeWidth={2.5} />
-                      </button>
+                  {isMonthOpen && (
+                    <div className="space-y-8 pt-2 animate-in slide-in-from-top-2 fade-in duration-300">
+                      {month.weeks.map((week) => {
+                        const weekKey = `${month.month}-${week.week}`;
+                        const isWeekOpen = !!expandedWeeks[weekKey]; // Default False
+
+                        return (
+                          <div key={week.week} className="pl-3 sm:pl-6 border-l-2 border-indigo-100 space-y-4">
+                            
+                            {/* WEEK HEADER (Collapsible) */}
+                            <div 
+                              onClick={() => toggleWeek(weekKey)}
+                              className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg bg-indigo-50 px-3 py-2 transition-colors hover:bg-indigo-100"
+                            >
+                              <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-indigo-600">
+                                {week.week}
+                              </h4>
+                              <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold">
+                                  {week.incomeTotal > 0 && <span className="rounded bg-white px-1.5 py-0.5 text-emerald-600">+ ₹{week.incomeTotal.toLocaleString("en-IN")}</span>}
+                                  {week.expenseTotal > 0 && <span className="rounded bg-white px-1.5 py-0.5 text-rose-600">- ₹{week.expenseTotal.toLocaleString("en-IN")}</span>}
+                                </div>
+                                <ChevronDown size={16} className={`text-indigo-500 transition-transform duration-300 ${isWeekOpen ? "rotate-180" : ""}`} />
+                              </div>
+                            </div>
+
+                            {isWeekOpen && (
+                              <div className="space-y-6 pt-2 animate-in slide-in-from-top-2 fade-in duration-300">
+                                {week.days.map(day => {
+                                  const dayKey = `${weekKey}-${day.day}`;
+                                  const isDayOpen = !!expandedDays[dayKey]; // Default False
+
+                                  return (
+                                    <div key={day.day} className="space-y-3">
+                                      
+                                      {/* DAY HEADER (Collapsible) */}
+                                      <div 
+                                        onClick={() => toggleDay(dayKey)}
+                                        className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-2 py-1 text-slate-500 transition-colors hover:bg-slate-50 rounded-md"
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                          <h5 className="text-xs sm:text-sm font-bold text-slate-700">{day.day}</h5>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold">
+                                            {day.incomeTotal > 0 && <span className="text-emerald-600">+ ₹{day.incomeTotal.toLocaleString("en-IN")}</span>}
+                                            {day.expenseTotal > 0 && <span className="text-rose-600">- ₹{day.expenseTotal.toLocaleString("en-IN")}</span>}
+                                          </div>
+                                          <ChevronDown size={14} className={`transition-transform duration-300 ${isDayOpen ? "rotate-180" : ""}`} />
+                                        </div>
+                                      </div>
+
+                                      {/* TRANSACTIONS */}
+                                      {isDayOpen && (
+                                        <div className="grid gap-3 animate-in slide-in-from-top-1 fade-in duration-200">
+                                          {day.transactions.map((expense) => {
+                                            const isIncome = expense.type === "income";
+                                            const excludeFromBudget = expense.showInWeeklyBudget === false;
+                                            
+                                            const PrimaryIcon = isIncome ? ArrowDownToLine : (CATEGORY_ICONS[expense.category] || ReceiptText);
+                                            const BadgeIcon = CATEGORY_ICONS[expense.category] || Tag;
+
+                                            return (
+                                              <div key={expense._id} className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl bg-slate-50 p-4 sm:p-5 transition-all hover:bg-slate-100 ring-1 ring-inset ring-slate-100 hover:ring-slate-200">
+                                                
+                                                {/* Left side: Icon & Info */}
+                                                <div className="flex items-start gap-4 sm:items-center">
+                                                  <div className={`flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition-colors ${
+                                                    isIncome ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-white text-slate-600 ring-slate-200'
+                                                  }`}>
+                                                    <PrimaryIcon size={20} strokeWidth={2.5} className="w-4 h-4 sm:w-5 sm:h-5" />
+                                                  </div>
+                                                  <div className="flex flex-col gap-1.5">
+                                                    <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">{expense.title}</h3>
+                                                    
+                                                    {/* Tags */}
+                                                    <div className="flex flex-wrap items-center gap-2 text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                                      <span className="flex items-center gap-1.5 rounded-md bg-white ring-1 ring-slate-200 px-2 py-1 text-slate-600">
+                                                        <BadgeIcon size={12} className="opacity-70" />
+                                                        {expense.category}
+                                                      </span>
+                                                      
+                                                      <span className={`rounded-md px-2 py-1 ${isIncome ? 'bg-emerald-100 text-emerald-800' : 'bg-white ring-1 ring-slate-200 text-slate-600'}`}>
+                                                        {expense.type}
+                                                      </span>
+                                                      
+                                                      {!isIncome && excludeFromBudget && (
+                                                        <span className="rounded-md bg-amber-100 px-2 py-1 text-amber-800">
+                                                          Excluded
+                                                        </span>
+                                                      )}
+                                                      
+                                                      <span className="flex items-center gap-1.5 whitespace-nowrap text-slate-400">
+                                                        <Clock size={12} />
+                                                        {new Date(expense.date).toLocaleTimeString("en-IN", { hour: 'numeric', minute: '2-digit', hour12: true })}
+                                                      </span>
+                                                    </div>
+                                                    
+                                                    {/* Notes */}
+                                                    {expense.notes && (
+                                                      <p className="mt-0.5 text-[10px] sm:text-xs font-medium text-slate-500 line-clamp-2 leading-relaxed">
+                                                        {expense.notes}
+                                                      </p>
+                                                    )}
+                                                  </div>
+                                                </div>
+
+                                                {/* Right side: Amount & Actions */}
+                                                <div className="flex w-full items-center justify-between sm:w-auto sm:flex-col sm:items-end sm:gap-3">
+                                                  <p className={`text-lg sm:text-xl font-black tracking-tight ${isIncome ? 'text-emerald-600' : 'text-slate-900'}`}>
+                                                    {isIncome ? "+" : "-"} ₹{Number(expense.amount).toLocaleString("en-IN")}
+                                                  </p>
+                                                  
+                                                  <div className="flex gap-2 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                                                    <button onClick={() => openEditModal(expense)} className="flex items-center justify-center rounded-xl bg-white ring-1 ring-slate-200 p-2 text-slate-500 transition-colors hover:bg-indigo-100 hover:text-indigo-600 hover:ring-indigo-200" title="Edit">
+                                                      <Pencil size={16} strokeWidth={2.5} />
+                                                    </button>
+                                                    <button onClick={() => handleDelete(expense._id, expense.type)} className="flex items-center justify-center rounded-xl bg-white ring-1 ring-slate-200 p-2 text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 hover:ring-rose-200" title="Delete">
+                                                      <Trash2 size={16} strokeWidth={2.5} />
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
@@ -597,7 +721,7 @@ export default function ExpensesPage() {
                   
                   {/* Stable Native Date Input */}
                   <div className="relative flex-1 min-w-0">
-                    <CalendarDays size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <CalendarDays className="w-4 h-4 pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       type="date"
                       required
@@ -692,8 +816,7 @@ interface CustomSelectProps {
 function CustomSelect({ value, onChange, options, placeholder, icon: Icon }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   
-  // Resolve icon for currently selected value
-  const SelectedIcon = CATEGORY_ICONS[value] || Icon || Tag;
+  const SelectedIcon = CATEGORY_ICONS[value] || Tag;
 
   return (
     <div className="relative w-full min-w-0">
@@ -828,22 +951,4 @@ function CustomTimePicker({ hour, minute, ampm, onChange }: CustomTimePickerProp
       )}
     </div>
   );
-}
-
-/* =========================================
-   DATE FORMATTER
-========================================= */
-function formatDateTime(dateString: string) {
-  const d = new Date(dateString);
-  const dateObj = d.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-  const timeObj = d.toLocaleTimeString("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-  return `${dateObj} • ${timeObj}`;
 }
