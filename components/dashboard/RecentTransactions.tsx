@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { 
-   ReceiptText, CalendarDays,
+  ArrowDownToLine, ArrowUpFromLine, ReceiptText, CalendarDays,
   Utensils, Car, ShoppingBag, Receipt, Film, HeartPulse, 
-  GraduationCap, Plane, ShoppingCart, Tag, ArrowDownToLine, ChevronDown
+  GraduationCap, Plane, ShoppingCart, Tag, Clock, ChevronDown
 } from "lucide-react";
 
 interface Transaction {
@@ -29,7 +29,7 @@ const CATEGORY_ICONS: Record<string, any> = {
   "Other": Tag,
 };
 
-// Grouping Function (Month -> Week -> Day with Totals)
+// Grouping Function (Month -> Week -> Day with Totals using Local Time)
 function groupTransactions(transactions: Transaction[]) {
   const grouped: {
     month: string;
@@ -50,6 +50,8 @@ function groupTransactions(transactions: Transaction[]) {
 
   transactions.forEach(txn => {
     const d = new Date(txn.date);
+    
+    // Pure local time parsing
     const monthName = d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
     const dayOfWeek = d.getDay() === 0 ? 6 : d.getDay() - 1;
@@ -97,7 +99,7 @@ function groupTransactions(transactions: Transaction[]) {
 export default function RecentTransactions({ transactions }: { transactions: Transaction[] }) {
   const groupedData = groupTransactions(transactions);
 
-  // State to manage collapsible accordions (defaults to false meaning CLOSED)
+  // Default to closed (false)
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
   const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -133,7 +135,7 @@ export default function RecentTransactions({ transactions }: { transactions: Tra
       ) : (
         <div className="p-4 sm:p-6 space-y-6">
           {groupedData.map((month) => {
-            const isMonthOpen = !!expandedMonths[month.month]; // Returns false by default
+            const isMonthOpen = !!expandedMonths[month.month];
 
             return (
               <div key={month.month} className="space-y-4">
@@ -159,7 +161,7 @@ export default function RecentTransactions({ transactions }: { transactions: Tra
                   <div className="space-y-6 pt-1 animate-in slide-in-from-top-2 fade-in duration-300">
                     {month.weeks.map((week) => {
                       const weekKey = `${month.month}-${week.week}`;
-                      const isWeekOpen = !!expandedWeeks[weekKey]; // Returns false by default
+                      const isWeekOpen = !!expandedWeeks[weekKey];
 
                       return (
                         <div key={week.week} className="pl-2 sm:pl-4 border-l-2 border-indigo-100 space-y-4">
@@ -185,7 +187,7 @@ export default function RecentTransactions({ transactions }: { transactions: Tra
                             <div className="space-y-4 pt-1 animate-in slide-in-from-top-2 fade-in duration-300">
                               {week.days.map(day => {
                                 const dayKey = `${weekKey}-${day.day}`;
-                                const isDayOpen = !!expandedDays[dayKey]; // Returns false by default
+                                const isDayOpen = !!expandedDays[dayKey];
 
                                 return (
                                   <div key={day.day} className="space-y-2">
@@ -219,7 +221,7 @@ export default function RecentTransactions({ transactions }: { transactions: Tra
                                             <div key={txn._id} className="group flex items-center justify-between rounded-xl bg-slate-50 p-3 sm:p-4 transition-colors hover:bg-slate-100 ring-1 ring-slate-100">
                                               <div className="flex items-center gap-3 sm:gap-4">
                                                 <div className={`flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${isIncome ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-white text-slate-600 ring-slate-200'}`}>
-                                                  <PrimaryIcon size={16} strokeWidth={2.5} className="sm:w-5 sm:h-5" />
+                                                  <PrimaryIcon strokeWidth={2.5} className="w-4 h-4 sm:w-5 sm:h-5" />
                                                 </div>
                                                 <div>
                                                   <p className="text-xs sm:text-sm font-bold text-slate-900">{txn.title}</p>

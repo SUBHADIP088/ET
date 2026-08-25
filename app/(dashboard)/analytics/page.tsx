@@ -102,7 +102,6 @@ export default function AnalyticsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedYear, selectedMonth]);
 
-  // Prevent background scrolling on mobile when modal is open
   useEffect(() => {
     if (showModal) {
       document.body.style.overflow = "hidden";
@@ -549,6 +548,7 @@ export default function AnalyticsPage() {
 }
 
 // --- HELPER COMPONENTS ---
+
 function SummaryCard({ title, value, icon, colorClass, valueClass = "text-slate-900" }: { title: string; value: number; icon: React.ReactNode; colorClass: string; valueClass?: string; }) {
   return (
     <div className="relative overflow-hidden rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 transition hover:shadow-md sm:p-6">
@@ -582,7 +582,7 @@ function CustomSelect({ value, onChange, options, placeholder }: { value: string
               const OptIcon = CATEGORY_ICONS[opt] || Tag;
               return (
                 <button key={opt} type="button" onClick={() => { onChange(opt); setIsOpen(false); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 sm:py-2.5 text-left text-sm font-bold transition-colors ${value === opt ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'}`}>
-                  {opt !== "All" && <OptIcon size={16} className={value === opt ? 'text-indigo-600' : 'text-slate-400'} />}{opt === "All" ? "All Categories" : opt}
+                  {opt !== "All" && <OptIcon className={`w-4 h-4 ${value === opt ? 'text-indigo-600' : 'text-slate-400'}`} />}{opt === "All" ? "All Categories" : opt}
                 </button>
               )
             })}

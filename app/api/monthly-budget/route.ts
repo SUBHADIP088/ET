@@ -4,76 +4,77 @@ import clientPromise from "@/lib/mongodb";
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
 function getMonthInfo(year: number, month: number) {
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDay = new Date(year, month, 0);
+  // Use UTC Noon to safely avoid any midnight timezone shifts while calculating the grid
+  const firstDay = new Date(Date.UTC(year, month - 1, 1, 12, 0, 0));
+  const lastDay = new Date(Date.UTC(year, month, 0, 12, 0, 0));
 
-  // Find the exact Monday that starts this calendar view
-  const startDayOfWeek = firstDay.getDay(); 
+  // Determine the start of the first week (Monday)
+  const startDayOfWeek = firstDay.getUTCDay();
   const daysToSubtract = startDayOfWeek === 0 ? 6 : startDayOfWeek - 1;
-  const adjustedFirstDay = new Date(firstDay);
-  adjustedFirstDay.setDate(firstDay.getDate() - daysToSubtract);
-  adjustedFirstDay.setHours(0, 0, 0, 0);
 
-  // Find the exact Sunday that ends this calendar view
-  const endDayOfWeek = lastDay.getDay();
+  const current = new Date(Date.UTC(year, month - 1, 1 - daysToSubtract, 12, 0, 0));
+  
+  // Determine the end of the last week (Sunday)
+  const endDayOfWeek = lastDay.getUTCDay();
   const daysToAdd = endDayOfWeek === 0 ? 0 : 7 - endDayOfWeek;
-  const adjustedLastDay = new Date(lastDay);
-  adjustedLastDay.setDate(lastDay.getDate() + daysToAdd);
-  adjustedLastDay.setHours(23, 59, 59, 999);
+  
+  // FIXED: Changed `month` to `month - 1` so it doesn't accidentally pull in next month's calendar
+  const endCal = new Date(Date.UTC(year, month - 1, lastDay.getUTCDate() + daysToAdd, 12, 0, 0));
 
   const weeks = [];
-  let current = new Date(adjustedFirstDay);
   let weekNumber = 1;
 
-  while (current < adjustedLastDay) {
+  // Generate strict 7-day chunks
+  while (current < endCal) {
     const weekStart = new Date(current);
     const weekEnd = new Date(current);
-    weekEnd.setDate(current.getDate() + 6); 
-    weekEnd.setHours(23, 59, 59, 999);
+    weekEnd.setUTCDate(current.getUTCDate() + 6); // Exactly 6 days ahead makes it Sunday
 
-    // Create a unique, universal ID based on the Monday start date (YYYY-MM-DD)
-    const startDateStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+    const startY = weekStart.getUTCFullYear();
+    const startM = String(weekStart.getUTCMonth() + 1).padStart(2, '0');
+    const startD = String(weekStart.getUTCDate()).padStart(2, '0');
+
+    const endY = weekEnd.getUTCFullYear();
+    const endM = String(weekEnd.getUTCMonth() + 1).padStart(2, '0');
+    const endD = String(weekEnd.getUTCDate()).padStart(2, '0');
+
+    const id = `${startY}-${startM}-${startD}`;
 
     weeks.push({
-      id: startDateStr,
+      id,
       weekNumber,
-      startDate: new Date(weekStart),
-      endDate: new Date(weekEnd),
+      // Pass pure strings without "Z" so the frontend parses them correctly in Local Time
+      startDate: `${startY}-${startM}-${startD}T00:00:00`,
+      endDate: `${endY}-${endM}-${endD}T23:59:59`,
       budget: 0,
     });
 
-    current.setDate(current.getDate() + 7);
+    // Advance by exactly 7 days
+    current.setUTCDate(current.getUTCDate() + 7);
     weekNumber++;
   }
   
   return weeks;
 }
 
-/* GET MONTHLY SALARY + WEEKLY BUDGETS */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const now = new Date();
-    
     const year = parseInt(searchParams.get("year") || String(now.getFullYear()));
     const month = parseInt(searchParams.get("month") || String(now.getMonth() + 1));
 
     const client = await clientPromise;
     const db = client.db(DB_NAME);
 
-    // 1. Fetch Salary for the month
-    let monthlyBudget = await db.collection("monthlybudgets").findOne({ year, month });
-
-    // 2. Generate the visual weeks for this month's calendar page
+    const monthlyBudget = await db.collection("monthlybudgets").findOne({ year, month });
     const generatedWeeks = getMonthInfo(year, month);
     const weekIds = generatedWeeks.map(w => w.id);
 
-    // 3. Fetch ONLY the saved budgets that match these specific weeks
     const savedWeeks = await db.collection("weeklybudgets").find({ 
       id: { $in: weekIds } 
     }).toArray();
 
-    // 4. Merge them together
     const finalWeeks = generatedWeeks.map(gw => {
       const saved = savedWeeks.find(sw => sw.id === gw.id);
       return {
@@ -97,7 +98,6 @@ export async function GET(request: Request) {
   }
 }
 
-/* SAVE MONTHLY SALARY AND WEEKLY BUDGETS */
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
@@ -110,7 +110,6 @@ export async function PUT(request: Request) {
     const client = await clientPromise;
     const db = client.db(DB_NAME);
 
-    // 1. Save Salary independently to monthlybudgets
     await db.collection("monthlybudgets").updateOne(
       { year, month },
       { 
@@ -120,10 +119,9 @@ export async function PUT(request: Request) {
       { upsert: true }
     );
 
-    // 2. Save each week independently to weeklybudgets using bulkWrite
     const bulkOps = weeks.map((w: any) => ({
       updateOne: {
-        filter: { id: w.id }, // The unique YYYY-MM-DD start date
+        filter: { id: w.id },
         update: {
           $set: {
             id: w.id,
@@ -132,9 +130,7 @@ export async function PUT(request: Request) {
             budget: Number(w.budget) || 0,
             updatedAt: new Date()
           },
-          $setOnInsert: {
-            createdAt: new Date()
-          }
+          $setOnInsert: { createdAt: new Date() }
         },
         upsert: true
       }
