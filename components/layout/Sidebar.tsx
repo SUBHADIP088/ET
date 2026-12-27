@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Receipt, BarChart3, Settings, Wallet, X } from "lucide-react";
+import { LayoutDashboard, Receipt, TrendingUp, BarChart3, Settings, Wallet, X } from "lucide-react";
 
 const menuItems = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Transactions", href: "/expenses", icon: Receipt }, // Renamed here
+  { name: "Transactions", href: "/expenses", icon: Receipt },
+  { name: "Investments", href: "/investments", icon: TrendingUp },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
