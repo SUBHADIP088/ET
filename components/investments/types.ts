@@ -99,7 +99,7 @@ export function isAfterEndDate(inv: { endDate?: string | null }): boolean {
   return todayMid > endMid;
 }
 
-export function isInvestmentActive(inv: Investment): boolean {
+export function isInvestmentActive(inv: { isActive?: boolean; endDate?: string | null }): boolean {
   if (typeof inv.isActive === "boolean") {
     return inv.isActive;
   }
