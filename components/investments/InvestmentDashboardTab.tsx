@@ -169,7 +169,7 @@ export default function InvestmentDashboardTab({
   onGoToAdd,
 }: InvestmentDashboardTabProps) {
   const [expandedCards, setExpandedCards] = useState<Record<string, boolean>>({});
-  const [cardFilter, setCardFilter] = useState<"all" | "active" | "inactive">("all");
+  const [cardFilter, setCardFilter] = useState<"all" | "active" | "inactive">("active");
 
   const activeInvestments = investments.filter(isInvestmentActive);
   const inactiveInvestments = investments.filter((inv) => !isInvestmentActive(inv));
