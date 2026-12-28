@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
+import MobileBottomNav from "@/components/layout/MobileBottomNav";
 
 export default function DashboardLayout({
   children,
@@ -12,13 +13,15 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50">
       <Sidebar isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
       <Header onMenuClick={() => setSidebarOpen(true)} />
-      
-      <main className="min-h-screen pt-16 transition-all duration-300 md:ml-64">
+
+      <main className="min-h-screen pb-20 pt-16 transition-all duration-300 md:ml-64 md:pb-6">
         {children}
       </main>
+
+      <MobileBottomNav />
     </div>
   );
 }

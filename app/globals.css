@@ -85,9 +85,11 @@ html.color-grade .text-slate-300 {
 html.dark .text-indigo-500,
 html.dark .text-indigo-600,
 html.dark .text-indigo-700,
+html.dark .text-indigo-900,
 html.color-grade .text-indigo-500,
 html.color-grade .text-indigo-600,
-html.color-grade .text-indigo-700 {
+html.color-grade .text-indigo-700,
+html.color-grade .text-indigo-900 {
   color: #a5b4fc !important;
 }
 
@@ -129,8 +131,12 @@ html.color-grade .text-amber-800 {
 
 /* Pastel Tinted Badges & Headers -> Rich Translucent Dark Tints */
 html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/50,
+html.dark .bg-indigo-50\/60,
 html.dark .bg-indigo-100,
 html.color-grade .bg-indigo-50,
+html.color-grade .bg-indigo-50\/50,
+html.color-grade .bg-indigo-50\/60,
 html.color-grade .bg-indigo-100 {
   background-color: rgba(99, 102, 241, 0.2) !important;
 }
@@ -183,13 +189,17 @@ html.color-grade .to-slate-100 {
 
 /* Primary Dark Buttons -> High-Contrast Indigo so they never blend into dark cards */
 html.dark button.bg-slate-900,
-html.color-grade button.bg-slate-900 {
+html.dark a.bg-slate-900,
+html.color-grade button.bg-slate-900,
+html.color-grade a.bg-slate-900 {
   background: linear-gradient(135deg, #4f46e5, #6366f1) !important;
   color: #ffffff !important;
   box-shadow: 0 8px 20px -6px rgba(99, 102, 241, 0.45) !important;
 }
 html.dark button.bg-slate-900:hover,
-html.color-grade button.bg-slate-900:hover {
+html.dark a.bg-slate-900:hover,
+html.color-grade button.bg-slate-900:hover,
+html.color-grade a.bg-slate-900:hover {
   background: linear-gradient(135deg, #4338ca, #4f46e5) !important;
 }
 
@@ -460,4 +470,29 @@ html.color-grade .ring-indigo-200 {
 
 html.color-grade tbody tr:hover {
   background-color: rgba(99, 102, 241, 0.14) !important;
+}
+/* =========================================================================
+   3. MOBILE-FIRST HERO INPUTS & BOTTOM NAVIGATION BAR THEME RULES
+   ========================================================================= */
+html.dark input.bg-transparent,
+html.dark input.bg-transparent:focus,
+html.color-grade input.bg-transparent,
+html.color-grade input.bg-transparent:focus {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html.dark nav[aria-label="Mobile navigation"] {
+  background-color: rgba(15, 23, 42, 0.94) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+
+html.color-grade nav[aria-label="Mobile navigation"] {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 15, 30, 0.96) 0%,
+    rgba(18, 27, 54, 0.96) 100%
+  ) !important;
+  border-color: rgba(129, 140, 248, 0.28) !important;
 }

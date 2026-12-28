@@ -14,6 +14,8 @@ import {
   Power,
   X,
   Clock,
+  RefreshCw,
+  Copy,
 } from "lucide-react";
 import {
   Investment,
@@ -39,6 +41,8 @@ interface InvestmentTransactionsTabProps {
   onToggleStatus: (inv: Investment) => Promise<void>;
   onToggleFdInterest: (inv: Investment) => Promise<void>;
   onEdit: (inv: Investment) => void;
+  onReinvest: (inv: Investment) => void;
+  onCopy: (inv: Investment) => void;
   onDelete: (id: string) => void;
   onGoToAdd: () => void;
 }
@@ -64,6 +68,8 @@ export default function InvestmentTransactionsTab({
   onToggleStatus,
   onToggleFdInterest,
   onEdit,
+  onReinvest,
+  onCopy,
   onDelete,
   onGoToAdd,
 }: InvestmentTransactionsTabProps) {
@@ -530,6 +536,27 @@ export default function InvestmentTransactionsTab({
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {active ? (
+                            <button
+                              type="button"
+                              onClick={() => onCopy(inv)}
+                              className="rounded-xl bg-white p-2 text-indigo-600 ring-1 ring-slate-200 transition hover:bg-indigo-50 hover:ring-indigo-200"
+                              title="Copy Investment"
+                              aria-label="Copy Investment"
+                            >
+                              <Copy size={15} strokeWidth={2.5} />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onReinvest(inv)}
+                              className="rounded-xl bg-white p-2 text-emerald-600 ring-1 ring-slate-200 transition hover:bg-emerald-50 hover:ring-emerald-200"
+                              title="Reinvest (End Amount → Start Amount, End Date → Start Date)"
+                              aria-label="Reinvest"
+                            >
+                              <RefreshCw size={15} strokeWidth={2.5} />
+                            </button>
+                          )}
                           <button
                             onClick={() => onEdit(inv)}
                             className="rounded-xl bg-white p-2 text-slate-500 ring-1 ring-slate-200 transition hover:bg-indigo-50 hover:text-indigo-600 hover:ring-indigo-200"
@@ -611,10 +638,32 @@ export default function InvestmentTransactionsTab({
                     </div>
 
                     <div className="flex shrink-0 gap-1.5">
+                      {active ? (
+                        <button
+                          type="button"
+                          onClick={() => onCopy(inv)}
+                          className="rounded-xl bg-slate-50 p-2 text-indigo-600 ring-1 ring-slate-200 hover:bg-indigo-50"
+                          title="Copy Investment"
+                          aria-label="Copy Investment"
+                        >
+                          <Copy size={15} strokeWidth={2.5} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onReinvest(inv)}
+                          className="rounded-xl bg-slate-50 p-2 text-emerald-600 ring-1 ring-slate-200 hover:bg-emerald-50"
+                          title="Reinvest"
+                          aria-label="Reinvest"
+                        >
+                          <RefreshCw size={15} strokeWidth={2.5} />
+                        </button>
+                      )}
                       <button
                         onClick={() => onEdit(inv)}
                         className="rounded-xl bg-slate-50 p-2 text-slate-600 ring-1 ring-slate-200 hover:bg-indigo-50 hover:text-indigo-600"
                         title="Edit"
+                        aria-label="Edit"
                       >
                         <Pencil size={15} strokeWidth={2.5} />
                       </button>
@@ -622,6 +671,7 @@ export default function InvestmentTransactionsTab({
                         onClick={() => onDelete(inv._id)}
                         className="rounded-xl bg-slate-50 p-2 text-slate-600 ring-1 ring-slate-200 hover:bg-rose-50 hover:text-rose-600"
                         title="Delete"
+                        aria-label="Delete"
                       >
                         <Trash2 size={15} strokeWidth={2.5} />
                       </button>
@@ -662,6 +712,7 @@ export default function InvestmentTransactionsTab({
                       </p>
                     </div>
                   </div>
+
                 </div>
               );
             })}

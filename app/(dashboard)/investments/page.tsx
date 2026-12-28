@@ -7,6 +7,8 @@ import {
   PlusCircle,
   X,
   TrendingUp,
+  RefreshCw,
+  Copy,
 } from "lucide-react";
 import InvestmentDashboardTab from "@/components/investments/InvestmentDashboardTab";
 import InvestmentTransactionsTab from "@/components/investments/InvestmentTransactionsTab";
@@ -32,12 +34,19 @@ export default function InvestmentsPage() {
   // Edit modal state
   const [editingInvestment, setEditingInvestment] = useState<Investment | null>(null);
 
+  // Reinvest / Copy modal state (creates a brand-new investment)
+  const [draftModal, setDraftModal] = useState<{
+    mode: "reinvest" | "copy";
+    key: string;
+    data: Omit<Investment, "_id">;
+  } | null>(null);
+
   useEffect(() => {
     loadAllData();
   }, []);
 
   useEffect(() => {
-    if (editingInvestment) {
+    if (editingInvestment || draftModal) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -45,7 +54,7 @@ export default function InvestmentsPage() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [editingInvestment]);
+  }, [editingInvestment, draftModal]);
 
   async function loadAllData() {
     try {
@@ -184,6 +193,94 @@ export default function InvestmentsPage() {
 
       await loadAllData();
       setActiveTab("transactions");
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function makeFreshEntryId() {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  function handleOpenReinvest(inv: Investment) {
+    const startAmt =
+      inv.endAmount !== null &&
+      inv.endAmount !== undefined &&
+      Number(inv.endAmount) > 0
+        ? Number(inv.endAmount)
+        : inv.currentValue !== null &&
+          inv.currentValue !== undefined &&
+          Number(inv.currentValue) > 0
+        ? Number(inv.currentValue)
+        : Number(inv.amount) || 0;
+
+    setDraftModal({
+      mode: "reinvest",
+      key: `reinvest-${inv._id}-${Date.now()}`,
+      data: {
+        name: inv.name || "",
+        startDate: inv.endDate || new Date().toISOString(),
+        amount: startAmt,
+        type: inv.type,
+        isActive: true,
+        autoFdInterest: inv.autoFdInterest !== false,
+        currentValue: null,
+        endDate: null,
+        endAmount: null,
+        description: inv.description || "",
+        subInvestments: [],
+        interests: [],
+      },
+    });
+  }
+
+  function handleOpenCopy(inv: Investment) {
+    setDraftModal({
+      mode: "copy",
+      key: `copy-${inv._id}-${Date.now()}`,
+      data: {
+        name: inv.name || "",
+        startDate: inv.startDate,
+        amount: inv.amount,
+        type: inv.type,
+        isActive: isInvestmentActive(inv),
+        autoFdInterest: inv.autoFdInterest !== false,
+        currentValue: inv.currentValue ?? null,
+        endDate: inv.endDate ?? null,
+        endAmount: inv.endAmount ?? null,
+        description: inv.description || "",
+        subInvestments: (inv.subInvestments || []).map((s) => ({
+          ...s,
+          _id: makeFreshEntryId(),
+        })),
+        interests: (inv.interests || []).map((i) => ({
+          ...i,
+          _id: makeFreshEntryId(),
+        })),
+      },
+    });
+  }
+
+  async function handleCreateFromDraftModal(payload: InvestmentPayload) {
+    try {
+      setSaving(true);
+      const res = await fetch("/api/investments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error || "Failed to create investment.");
+        return;
+      }
+
+      setDraftModal(null);
+      await loadAllData();
     } catch (error) {
       console.error(error);
       alert("Something went wrong. Please try again.");
@@ -348,6 +445,8 @@ export default function InvestmentsPage() {
               onToggleFdInterest={handleToggleFdInterest}
               onToggleEntryDone={handleToggleEntryDone}
               onEdit={(inv) => setEditingInvestment(inv)}
+              onReinvest={handleOpenReinvest}
+              onCopy={handleOpenCopy}
               onDelete={handleDeleteInvestment}
               onGoToAdd={() => setActiveTab("add")}
             />
@@ -361,6 +460,8 @@ export default function InvestmentsPage() {
               onToggleStatus={handleToggleStatus}
               onToggleFdInterest={handleToggleFdInterest}
               onEdit={(inv) => setEditingInvestment(inv)}
+              onReinvest={handleOpenReinvest}
+              onCopy={handleOpenCopy}
               onDelete={handleDeleteInvestment}
               onGoToAdd={() => setActiveTab("add")}
             />
@@ -445,6 +546,83 @@ export default function InvestmentsPage() {
                 saving={saving}
                 onSubmit={handleUpdateInvestment}
                 onCancel={() => setEditingInvestment(null)}
+                onAddType={handleAddType}
+                onDeleteType={handleDeleteType}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REINVEST / COPY INVESTMENT MODAL */}
+      {draftModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !saving) {
+              setDraftModal(null);
+            }
+          }}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl ring-1 ring-slate-900/5 sm:max-h-[88vh] sm:rounded-3xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex w-full justify-center bg-white pb-1 pt-4 sm:hidden">
+              <div className="h-1.5 w-12 rounded-full bg-slate-200" />
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-6 py-4 sm:bg-slate-50/50 sm:px-8 sm:py-5">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-full ${
+                    draftModal.mode === "reinvest"
+                      ? "bg-emerald-50 text-emerald-600"
+                      : "bg-indigo-50 text-indigo-600"
+                  }`}
+                >
+                  {draftModal.mode === "reinvest" ? (
+                    <RefreshCw size={18} strokeWidth={2.5} />
+                  ) : (
+                    <Copy size={18} strokeWidth={2.5} />
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {draftModal.mode === "reinvest"
+                      ? "Reinvest Investment"
+                      : "Copy Investment"}
+                  </h2>
+                  <p className="text-xs font-medium text-slate-500">
+                    {draftModal.mode === "reinvest"
+                      ? "Prefilled with End Amount as Start Amount & End Date as Start Date — edit any field before saving."
+                      : "Copied all investment details (new ID) — edit any field before saving."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setDraftModal(null)}
+                className="rounded-full bg-slate-50 p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 sm:bg-transparent"
+              >
+                <X size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto overscroll-contain px-6 py-6 sm:p-8">
+              <InvestmentFormPanel
+                key={draftModal.key}
+                initialData={draftModal.data}
+                submitLabel={
+                  draftModal.mode === "reinvest"
+                    ? "Create Reinvestment"
+                    : "Create Copy"
+                }
+                investmentTypes={investmentTypes}
+                saving={saving}
+                onSubmit={handleCreateFromDraftModal}
+                onCancel={() => setDraftModal(null)}
                 onAddType={handleAddType}
                 onDeleteType={handleDeleteType}
               />

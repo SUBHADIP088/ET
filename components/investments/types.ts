@@ -207,7 +207,7 @@ export function getFdDailyInterestInfo(inv: Investment): FdDailyInterestInfo {
  * vs Realized (Inactive investments or non-market investments).
  */
 export function isUnrealizedReturn(inv: Investment): boolean {
-  return isMarketAssetType(inv.type) && isInvestmentActive(inv);
+  return isInvestmentActive(inv);
 }
 
 /**

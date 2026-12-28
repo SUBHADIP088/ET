@@ -17,6 +17,8 @@ import {
   LayoutGrid,
   CheckCircle2,
   CircleDashed,
+  RefreshCw,
+  Copy,
 } from "lucide-react";
 import {
   Investment,
@@ -48,6 +50,8 @@ interface InvestmentDashboardTabProps {
     nextIsDone: boolean
   ) => Promise<void>;
   onEdit: (inv: Investment) => void;
+  onReinvest: (inv: Investment) => void;
+  onCopy: (inv: Investment) => void;
   onDelete: (id: string) => void;
   onGoToAdd: () => void;
 }
@@ -159,6 +163,8 @@ export default function InvestmentDashboardTab({
   onToggleFdInterest,
   onToggleEntryDone,
   onEdit,
+  onReinvest,
+  onCopy,
   onDelete,
   onGoToAdd,
 }: InvestmentDashboardTabProps) {
@@ -464,11 +470,33 @@ export default function InvestmentDashboardTab({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
+                        {active ? (
+                          <button
+                            type="button"
+                            onClick={() => onCopy(inv)}
+                            className="rounded-lg bg-white/10 p-1.5 text-white/85 ring-1 ring-white/15 backdrop-blur-sm transition hover:bg-indigo-500/40 hover:text-white hover:ring-indigo-300/40"
+                            title="Copy Investment"
+                            aria-label="Copy Investment"
+                          >
+                            <Copy size={13} strokeWidth={2.5} />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onReinvest(inv)}
+                            className="rounded-lg bg-emerald-400/25 p-1.5 text-emerald-100 ring-1 ring-emerald-300/40 backdrop-blur-sm transition hover:bg-emerald-400/45 hover:text-white"
+                            title="Reinvest"
+                            aria-label="Reinvest"
+                          >
+                            <RefreshCw size={13} strokeWidth={2.5} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => onEdit(inv)}
                           className="rounded-lg bg-white/10 p-1.5 text-white/80 ring-1 ring-white/15 backdrop-blur-sm transition hover:bg-white/25 hover:text-white"
                           title="Edit Investment"
+                          aria-label="Edit Investment"
                         >
                           <Pencil size={13} strokeWidth={2.5} />
                         </button>
@@ -477,6 +505,7 @@ export default function InvestmentDashboardTab({
                           onClick={() => onDelete(inv._id)}
                           className="rounded-lg bg-white/10 p-1.5 text-white/80 ring-1 ring-white/15 backdrop-blur-sm transition hover:bg-rose-500/40 hover:text-white hover:ring-rose-300/40"
                           title="Delete Investment"
+                          aria-label="Delete Investment"
                         >
                           <Trash2 size={13} strokeWidth={2.5} />
                         </button>

@@ -13,6 +13,9 @@ import {
   Clock,
   CheckCircle2,
   CircleDashed,
+  FileText,
+  Sparkles,
+  Tag,
 } from "lucide-react";
 import {
   EntryOperation,
@@ -63,7 +66,8 @@ export interface InvestmentPayload {
 }
 
 interface InvestmentFormPanelProps {
-  initialData?: Investment | null;
+  initialData?: (Omit<Investment, "_id"> & { _id?: string }) | null;
+  submitLabel?: string;
   investmentTypes: InvestmentTypeOption[];
   saving: boolean;
   onSubmit: (payload: InvestmentPayload) => Promise<void>;
@@ -82,6 +86,7 @@ function makeLocalId() {
 
 export default function InvestmentFormPanel({
   initialData,
+  submitLabel,
   investmentTypes,
   saving,
   onSubmit,
@@ -157,7 +162,6 @@ export default function InvestmentFormPanel({
   }, 0);
   const netInvested = baseAmt + subNet;
 
-  // All Done interest/profit entries are added directly
   const netInterest = interests.reduce((sum, item) => {
     if (!item.isDone) return sum;
     return sum + (Number(item.amount) || 0);
@@ -166,14 +170,16 @@ export default function InvestmentFormPanel({
   const pendingSubCount = subInvestments.filter((s) => !s.isDone).length;
   const pendingIntCount = interests.filter((i) => !i.isDone).length;
 
-  // Live FD daily interest preview
   let fdPreviewPerDay = 0;
   let fdPreviewTotalDays = 0;
   if (isFD && startDate && endDate && endAmount.trim() !== "") {
     const s = new Date(`${startDate}T00:00:00`).getTime();
     const e = new Date(`${endDate}T00:00:00`).getTime();
     if (!isNaN(s) && !isNaN(e) && e >= s) {
-      fdPreviewTotalDays = Math.max(1, Math.round((e - s) / (1000 * 60 * 60 * 24)));
+      fdPreviewTotalDays = Math.max(
+        1,
+        Math.round((e - s) / (1000 * 60 * 60 * 24))
+      );
       fdPreviewPerDay = (Number(endAmount) - netInvested) / fdPreviewTotalDays;
     }
   }
@@ -241,18 +247,30 @@ export default function InvestmentFormPanel({
   async function handleFormSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    if (!name.trim() || !startDate || !amount || Number(amount) <= 0 || !type.trim()) {
-      alert("Please fill in Investment Name, Start Date, Amount (> 0), and Type.");
+    if (
+      !name.trim() ||
+      !startDate ||
+      !amount ||
+      Number(amount) <= 0 ||
+      !type.trim()
+    ) {
+      alert(
+        "Please fill in Investment Name, Start Date, Amount (> 0), and Type."
+      );
       return;
     }
 
     if (isFD && (!endDate || endAmount.trim() === "")) {
-      alert("For Fixed Deposit investments, End Date and End Amount are compulsory.");
+      alert(
+        "For Fixed Deposit investments, End Date and End Amount are compulsory."
+      );
       return;
     }
 
     const validSubs = subInvestments
-      .filter((s) => !isNaN(Number(s.amount)) && Number(s.amount) !== 0 && s.date)
+      .filter(
+        (s) => !isNaN(Number(s.amount)) && Number(s.amount) !== 0 && s.date
+      )
       .map((s) => ({
         _id: s._id,
         operation: "add" as EntryOperation,
@@ -262,7 +280,9 @@ export default function InvestmentFormPanel({
       }));
 
     const validInterests = interests
-      .filter((i) => !isNaN(Number(i.amount)) && Number(i.amount) !== 0 && i.date)
+      .filter(
+        (i) => !isNaN(Number(i.amount)) && Number(i.amount) !== 0 && i.date
+      )
       .map((i) => ({
         _id: i._id,
         operation: "add" as EntryOperation,
@@ -309,101 +329,133 @@ export default function InvestmentFormPanel({
   );
 
   return (
-    <form onSubmit={handleFormSubmit} className="space-y-6">
-      {/* LIVE SUMMARY + MANUAL ACTIVE / INACTIVE SWITCHER */}
-      <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200/80 sm:grid-cols-3 sm:items-center">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Net Invested (Done)
-          </p>
-          <p className="mt-0.5 text-base font-extrabold text-slate-900">
-            {formatINR(netInvested)}
-          </p>
-          {pendingSubCount > 0 && (
-            <p className="text-[10px] font-semibold text-amber-600">
-              {pendingSubCount} not done yet
+    <form onSubmit={handleFormSubmit} className="space-y-5">
+      {/* LIVE DEBIT-CARD PREVIEW + STATUS SWITCHER */}
+      <div
+        data-debit-card="true"
+        className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-xl ring-1 ring-indigo-400/25"
+      >
+        <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-indigo-400/25 blur-3xl" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.1)_0%,rgba(255,255,255,0)_55%)]" />
+        <div className="relative grid grid-cols-2 gap-4 sm:grid-cols-3 sm:items-center">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/60">
+              Net Invested
             </p>
-          )}
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Profit / Loss (Done)
-          </p>
-          <p
-            className={`mt-0.5 text-base font-extrabold ${
-              netInterest >= 0 ? "text-emerald-600" : "text-rose-600"
-            }`}
-          >
-            {formatINR(netInterest, true)}
-          </p>
-          {pendingIntCount > 0 && (
-            <p className="text-[10px] font-semibold text-amber-600">
-              {pendingIntCount} not done yet
+            <p className="mt-1 text-xl font-black tracking-tight text-white tabular-nums">
+              {formatINR(netInvested)}
             </p>
-          )}
-        </div>
-        <div className="col-span-2 sm:col-span-1">
-          <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            <Power size={10} />
-            Investment Status
-          </p>
-          <div className="flex rounded-xl bg-slate-200/80 p-1">
-            <button
-              type="button"
-              onClick={() => setIsActive(true)}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+            {pendingSubCount > 0 && (
+              <p className="mt-0.5 text-[10px] font-semibold text-amber-300">
+                {pendingSubCount} not done yet
+              </p>
+            )}
+          </div>
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/60">
+              Profit / Loss
+            </p>
+            <p
+              className={`mt-1 text-xl font-black tracking-tight tabular-nums ${
+                netInterest >= 0 ? "text-emerald-300" : "text-rose-300"
               }`}
             >
-              Active
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsActive(false)}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                !isActive
-                  ? "bg-slate-800 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Inactive
-            </button>
+              {formatINR(netInterest, true)}
+            </p>
+            {pendingIntCount > 0 && (
+              <p className="mt-0.5 text-[10px] font-semibold text-amber-300">
+                {pendingIntCount} not done yet
+              </p>
+            )}
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <p className="mb-1.5 flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white/60">
+              <Power size={10} />
+              Status
+            </p>
+            <div className="flex rounded-xl bg-black/35 p-1 ring-1 ring-white/15">
+              <button
+                type="button"
+                onClick={() => setIsActive(true)}
+                className={`flex-1 rounded-lg py-2 text-xs font-extrabold transition-all ${
+                  isActive
+                    ? "bg-emerald-500 text-slate-950 shadow-sm"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                Active
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsActive(false)}
+                className={`flex-1 rounded-lg py-2 text-xs font-extrabold transition-all ${
+                  !isActive
+                    ? "bg-white/20 text-white shadow-sm ring-1 ring-white/25"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                Inactive
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* COMPULSORY FIELDS */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-            Required Details
-          </h3>
-          <span className="text-[11px] font-semibold text-rose-500">
-            * Compulsory
+      {/* SECTION 1: CORE DETAILS */}
+      <div className="space-y-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+              <Sparkles size={14} strokeWidth={2.5} />
+            </div>
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              Core Details
+            </h3>
+          </div>
+          <span className="rounded-md bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-rose-600">
+            * Required
           </span>
         </div>
 
-        {/* Investment Name (Compulsory) */}
-        <div>
-          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-            Investment Name <span className="text-rose-500">*</span>
+        {/* Hero Initial Amount Input */}
+        <div className="rounded-2xl bg-white p-4 text-center ring-1 ring-slate-200/80">
+          <label className="block text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
+            Initial Investment Amount <span className="text-rose-500">*</span>
           </label>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. SBI 3-Year Fixed Deposit, Nifty 50 Index SIP, Sovereign Gold Bond"
-            className="w-full rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500 placeholder:font-medium placeholder:text-slate-400"
-          />
+          <div className="mt-1.5 flex items-center justify-center gap-1">
+            <span className="text-2xl font-black text-slate-400">₹</span>
+            <input
+              type="number"
+              required
+              min="0.01"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              onWheel={(e) => (e.target as HTMLInputElement).blur()}
+              placeholder="0.00"
+              className="w-44 bg-transparent text-center text-3xl font-black tracking-tight text-slate-900 outline-none placeholder:text-slate-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
+          </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          {/* Start Date */}
-          <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+        {/* Investment Name + Start Date */}
+        <div className="grid gap-4 sm:grid-cols-12">
+          <div className="sm:col-span-7">
+            <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              Investment Name <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. SBI 3-Year Fixed Deposit, Nifty 50 SIP"
+              className="min-h-[48px] w-full rounded-xl bg-white px-4 py-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm placeholder:font-medium placeholder:text-slate-400"
+            />
+          </div>
+
+          <div className="sm:col-span-5">
+            <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
               Start Date <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
@@ -413,136 +465,125 @@ export default function InvestmentFormPanel({
                 required
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full rounded-xl bg-slate-50 py-3 pl-10 pr-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                className="min-h-[48px] w-full rounded-xl bg-white py-3 pl-10 pr-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               />
             </div>
-          </div>
-
-          {/* Initial Amount */}
-          <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-              Amount <span className="text-rose-500">*</span>
-            </label>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
-                ₹
-              </span>
-              <input
-                type="number"
-                required
-                min="0.01"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                placeholder="0.00"
-                className="w-full rounded-xl bg-slate-50 py-3 pl-8 pr-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
-            </div>
-          </div>
-
-          {/* Type + Manage Types toggle */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                Type <span className="text-rose-500">*</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowTypeManager((prev) => !prev)}
-                className="flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-700"
-              >
-                <Settings2 size={12} />
-                {showTypeManager ? "Done" : "Add / Delete Types"}
-              </button>
-            </div>
-            <select
-              required
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full rounded-xl bg-slate-50 px-3.5 py-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="" disabled>
-                Select type
-              </option>
-              {availableTypeNames.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
-        {/* MANAGE INVESTMENT TYPES PANEL */}
-        {showTypeManager && (
-          <div className="space-y-3 rounded-2xl bg-indigo-50/50 p-4 ring-1 ring-inset ring-indigo-100">
-            <p className="text-xs font-bold text-indigo-900">
-              Manage Investment Types
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newTypeName}
-                onChange={(e) => setNewTypeName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleCreateType();
-                  }
-                }}
-                placeholder="e.g. Mutual Fund, PPF, Crypto..."
-                className="flex-1 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-slate-900 outline-none ring-1 ring-inset ring-indigo-200 focus:ring-2 focus:ring-indigo-500"
-              />
-              <button
-                type="button"
-                disabled={typeBusy || !newTypeName.trim()}
-                onClick={handleCreateType}
-                className="flex items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-              >
-                <Plus size={14} strokeWidth={2.5} />
-                Add
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {investmentTypes.map((opt) => (
-                <span
-                  key={opt._id}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-xs ring-1 ring-slate-200"
-                >
-                  {opt.name}
-                  <button
-                    type="button"
-                    disabled={typeBusy}
-                    onClick={() => handleRemoveType(opt)}
-                    className="rounded p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                    title={`Delete ${opt.name}`}
-                  >
-                    <X size={12} strokeWidth={2.5} />
-                  </button>
-                </span>
-              ))}
-            </div>
+        {/* 1-Tap Investment Type Pills + Manage Types */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <Tag size={12} />
+              Investment Type <span className="text-rose-500">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowTypeManager((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-extrabold text-indigo-600 transition hover:bg-indigo-100"
+            >
+              <Settings2 size={12} />
+              {showTypeManager ? "Done" : "Add / Delete Types"}
+            </button>
           </div>
-        )}
+
+          <div className="flex flex-wrap gap-2">
+            {availableTypeNames.map((t) => {
+              const selected = type === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setType(t)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all active:scale-95 ${
+                    selected
+                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
+                      : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+
+          {showTypeManager && (
+            <div className="space-y-3 rounded-2xl bg-indigo-50/60 p-4 ring-1 ring-inset ring-indigo-100">
+              <p className="text-xs font-extrabold text-indigo-900">
+                Manage Investment Types
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleCreateType();
+                    }
+                  }}
+                  placeholder="e.g. Mutual Fund, PPF, Crypto..."
+                  className="min-h-[42px] flex-1 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-indigo-200 focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  disabled={typeBusy || !newTypeName.trim()}
+                  onClick={handleCreateType}
+                  className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  <Plus size={14} strokeWidth={2.5} />
+                  Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {investmentTypes.map((opt) => (
+                  <span
+                    key={opt._id}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200"
+                  >
+                    {opt.name}
+                    <button
+                      type="button"
+                      disabled={typeBusy}
+                      onClick={() => handleRemoveType(opt)}
+                      className="rounded p-0.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                      title={`Delete ${opt.name}`}
+                    >
+                      <X size={12} strokeWidth={2.5} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* END DATE, END AMOUNT & DESCRIPTION (COMPULSORY FOR FD) */}
-      <div className="space-y-4 border-t border-slate-100 pt-5">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            {isFD ? "Fixed Deposit Maturity Details & Description" : "Optional Details"}
-          </h3>
+      {/* SECTION 2: MATURITY, CURRENT VALUE & DESCRIPTION */}
+      <div className="space-y-4 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+              <FileText size={14} strokeWidth={2.5} />
+            </div>
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              {isFD
+                ? "Fixed Deposit Maturity & Description"
+                : "Maturity, Valuation & Description"}
+            </h3>
+          </div>
           {isFD && (
-            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">
-              End Date &amp; End Amount required for Fixed Deposit
+            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700 ring-1 ring-amber-200">
+              End Date &amp; End Amount required
             </span>
           )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
               End Date{" "}
               {isFD ? (
                 <span className="text-rose-500">*</span>
@@ -565,20 +606,24 @@ export default function InvestmentFormPanel({
                     setIsActive(true);
                   } else {
                     const now = new Date();
-                    const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                    const todayMid = new Date(
+                      now.getFullYear(),
+                      now.getMonth(),
+                      now.getDate()
+                    ).getTime();
                     const endMid = new Date(`${val}T00:00:00`).getTime();
                     if (!isNaN(endMid)) {
                       setIsActive(todayMid <= endMid);
                     }
                   }
                 }}
-                className="w-full rounded-xl bg-slate-50 py-3 pl-10 pr-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500"
+                className="min-h-[48px] w-full rounded-xl bg-white py-3 pl-10 pr-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+            <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
               End Amount{" "}
               {isFD ? (
                 <span className="text-rose-500">*</span>
@@ -600,14 +645,14 @@ export default function InvestmentFormPanel({
                 value={endAmount}
                 onChange={(e) => setEndAmount(e.target.value)}
                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                placeholder={isFD ? "Maturity amount (required)" : "Final matured / redeemed amount"}
-                className="w-full rounded-xl bg-slate-50 py-3 pl-8 pr-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                placeholder={isFD ? "Maturity amount" : "Final redeemed amount"}
+                className="min-h-[48px] w-full rounded-xl bg-white py-3 pl-8 pr-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>
         </div>
 
-                {/* CURRENT VALUE INPUT FOR STOCKS & GOLD */}
+        {/* CURRENT VALUE INPUT FOR STOCKS & GOLD */}
         {isMarketAsset && (
           <div className="space-y-2 rounded-2xl bg-indigo-50/60 p-4 ring-1 ring-inset ring-indigo-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,12 +663,15 @@ export default function InvestmentFormPanel({
                 <span
                   className={`rounded-lg px-2.5 py-0.5 text-xs font-extrabold ${
                     Number(currentValue) + netInterest - netInvested >= 0
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-rose-100 text-rose-800"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-rose-100 text-rose-700"
                   }`}
                 >
-                  {isActive ? "Unrealized" : "Realized"} Return:{" "}
-                  {formatINR(Number(currentValue) + netInterest - netInvested, true)}
+                  {isActive ? "Unrealized" : "Realized"}:{" "}
+                  {formatINR(
+                    Number(currentValue) + netInterest - netInvested,
+                    true
+                  )}
                 </span>
               )}
             </div>
@@ -638,327 +686,303 @@ export default function InvestmentFormPanel({
                 value={currentValue}
                 onChange={(e) => setCurrentValue(e.target.value)}
                 onWheel={(e) => (e.target as HTMLInputElement).blur()}
-                placeholder="Enter current market value"
-                className="w-full rounded-xl bg-white py-3 pl-8 pr-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-indigo-200 transition focus:ring-2 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                placeholder={`Current market value of your ${type.toLowerCase()}`}
+                className="min-h-[48px] w-full rounded-xl bg-white py-3 pl-8 pr-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-indigo-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
           </div>
         )}
 
-        {/* FD AUTO DAILY INTEREST SWITCH */}
+        {/* FIXED DEPOSIT DAILY INTEREST TOGGLE */}
         {isFD && (
           <div className="flex flex-col gap-3 rounded-2xl bg-indigo-50/60 p-4 ring-1 ring-inset ring-indigo-100 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="space-y-0.5">
               <p className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-900">
-                <Clock size={14} strokeWidth={2.5} />
-                Auto Fixed Deposit Daily Realized Return
+                <Clock size={13} strokeWidth={2.5} />
+                Auto Fixed Deposit Per-Day Return
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-indigo-700/80">
+              <p className="text-[11px] font-medium text-slate-600">
                 {fdPreviewTotalDays > 0
-                  ? `Estimated ${formatINR(fdPreviewPerDay)}/day across ${fdPreviewTotalDays} days`
-                  : "Automatically calculates accrued daily return from Start Date to End Date."}
+                  ? `${formatINR(fdPreviewPerDay)}/day across ${fdPreviewTotalDays} days`
+                  : "Automatically accrues daily return from Start Date to End Date."}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setAutoFdInterest((prev) => !prev)}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              className={`min-h-[40px] shrink-0 rounded-xl px-4 py-2 text-xs font-extrabold transition active:scale-95 ${
                 autoFdInterest
-                  ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+                  ? "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
+                  : "bg-slate-200 text-slate-700 hover:bg-slate-300"
               }`}
             >
-              {autoFdInterest ? "Enabled (Disable)" : "Disabled (Enable)"}
+              {autoFdInterest ? "Enabled · Disable" : "Disabled · Enable"}
             </button>
           </div>
         )}
 
+        {/* Description */}
         <div>
-          <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+          <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
             Description{" "}
             <span className="font-semibold lowercase tracking-normal text-slate-400">
               (optional)
             </span>
           </label>
           <textarea
-            rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Add extra notes, bank/broker details, interest rate..."
-            className="w-full resize-none rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:bg-white focus:ring-2 focus:ring-indigo-500 placeholder:font-medium placeholder:text-slate-400"
+            rows={2}
+            placeholder="Broker, bank branch, interest rate, folio number, or notes..."
+            className="w-full resize-none rounded-xl bg-white px-4 py-3 text-base font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 sm:text-sm placeholder:font-medium placeholder:text-slate-400"
           />
         </div>
       </div>
 
-      {/* SUB-INVESTMENTS SECTION */}
-      <div className="space-y-3 border-t border-slate-100 pt-5">
-        <div className="flex items-center justify-between gap-2">
+      {/* SECTION 3: SUB-INVESTMENTS */}
+      <div className="space-y-3 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers size={15} className="text-indigo-600" />
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Sub-Investments ({subInvestments.length})
-            </h3>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
+              <Layers size={14} strokeWidth={2.5} />
+            </div>
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                Sub-Investments
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500">
+                Positive to add, negative (e.g. -2000) to withdraw.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => addEntryRow("sub")}
-            className="flex items-center gap-1 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-indigo-50 px-3.5 py-1.5 text-xs font-extrabold text-indigo-600 ring-1 ring-indigo-200/70 transition hover:bg-indigo-100 active:scale-95"
           >
             <Plus size={14} strokeWidth={2.5} />
-            Add Sub-Investment
+            Add Row
           </button>
         </div>
 
         {subInvestments.length === 0 ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
-            No sub-investments added. Only entries marked <strong>Done</strong> are
-            counted in Net Invested.
+          <p className="rounded-xl bg-white px-4 py-3 text-xs font-medium text-slate-400 ring-1 ring-slate-200/60">
+            No sub-investments added yet.
           </p>
         ) : (
           <div className="space-y-2.5">
             {subInvestments.map((row) => (
-              <SubInvestmentRow
+              <div
                 key={row._id}
-                row={row}
-                onChange={(patch) => updateEntryRow("sub", row._id, patch)}
-                onRemove={() => removeEntryRow("sub", row._id)}
-              />
+                className={`flex flex-col gap-2.5 rounded-xl p-3 ring-1 transition sm:flex-row sm:items-center ${
+                  row.isDone
+                    ? "bg-white ring-slate-200/80"
+                    : "bg-amber-50/70 ring-amber-200"
+                }`}
+              >
+                <div className="grid flex-1 grid-cols-2 gap-2.5">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={row.amount}
+                      onChange={(e) =>
+                        updateEntryRow("sub", row._id, {
+                          amount: e.target.value,
+                        })
+                      }
+                      onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                      placeholder="Amount"
+                      className="min-h-[44px] w-full rounded-xl bg-slate-50 py-2 pl-7 pr-2.5 text-base font-bold text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                  </div>
+                  <input
+                    type="date"
+                    value={row.date}
+                    onChange={(e) =>
+                      updateEntryRow("sub", row._id, { date: e.target.value })
+                    }
+                    className="min-h-[44px] w-full rounded-xl bg-slate-50 px-3 py-2 text-base font-bold text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateEntryRow("sub", row._id, { isDone: !row.isDone })
+                    }
+                    className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition active:scale-95 sm:flex-none ${
+                      row.isDone
+                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                        : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                    }`}
+                  >
+                    {row.isDone ? (
+                      <>
+                        <CheckCircle2 size={13} />
+                        Done
+                      </>
+                    ) : (
+                      <>
+                        <CircleDashed size={13} />
+                        Not Done
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeEntryRow("sub", row._id)}
+                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100"
+                    title="Remove row"
+                  >
+                    <Trash2 size={15} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* INTEREST / PROFIT & LOSS SECTION (ADD-ONLY, NO ADD/SUB TOGGLE) */}
-      <div className="space-y-3 border-t border-slate-100 pt-5">
-        <div className="flex items-center justify-between gap-2">
+      {/* SECTION 4: INTEREST / PROFIT & LOSS ENTRIES */}
+      <div className="space-y-3 rounded-2xl bg-slate-50/80 p-4 ring-1 ring-slate-200/80 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp size={15} className="text-emerald-600" />
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-              Interest / Profit &amp; Loss Entries ({interests.length})
-            </h3>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+              <TrendingUp size={14} strokeWidth={2.5} />
+            </div>
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                Interest / Profit &amp; Loss
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500">
+                Positive for profit/interest, negative (e.g. -500) for loss.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => addEntryRow("interest")}
-            className="flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-50 px-3.5 py-1.5 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-200/70 transition hover:bg-emerald-100 active:scale-95"
           >
             <Plus size={14} strokeWidth={2.5} />
-            Add Profit / Loss
+            Add Row
           </button>
         </div>
 
         {interests.length === 0 ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
-            No profit/loss entries yet. Every <strong>Done</strong> entry is added
-            to Total Realized Profit (enter negative value like <code>-500</code> for
-            a loss).
+          <p className="rounded-xl bg-white px-4 py-3 text-xs font-medium text-slate-400 ring-1 ring-slate-200/60">
+            No profit or interest entries added yet.
           </p>
         ) : (
           <div className="space-y-2.5">
             {interests.map((row) => (
-              <InterestEntryRow
+              <div
                 key={row._id}
-                row={row}
-                onChange={(patch) => updateEntryRow("interest", row._id, patch)}
-                onRemove={() => removeEntryRow("interest", row._id)}
-              />
+                className={`flex flex-col gap-2.5 rounded-xl p-3 ring-1 transition sm:flex-row sm:items-center ${
+                  row.isDone
+                    ? "bg-white ring-slate-200/80"
+                    : "bg-amber-50/70 ring-amber-200"
+                }`}
+              >
+                <div className="grid flex-1 grid-cols-2 gap-2.5">
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={row.amount}
+                      onChange={(e) =>
+                        updateEntryRow("interest", row._id, {
+                          amount: e.target.value,
+                        })
+                      }
+                      onWheel={(e) => (e.target as HTMLInputElement).blur()}
+                      placeholder="Amount"
+                      className="min-h-[44px] w-full rounded-xl bg-slate-50 py-2 pl-7 pr-2.5 text-base font-bold text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                  </div>
+                  <input
+                    type="date"
+                    value={row.date}
+                    onChange={(e) =>
+                      updateEntryRow("interest", row._id, {
+                        date: e.target.value,
+                      })
+                    }
+                    className="min-h-[44px] w-full rounded-xl bg-slate-50 px-3 py-2 text-base font-bold text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateEntryRow("interest", row._id, {
+                        isDone: !row.isDone,
+                      })
+                    }
+                    className={`inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition active:scale-95 sm:flex-none ${
+                      row.isDone
+                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                        : "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                    }`}
+                  >
+                    {row.isDone ? (
+                      <>
+                        <CheckCircle2 size={13} />
+                        Done
+                      </>
+                    ) : (
+                      <>
+                        <CircleDashed size={13} />
+                        Not Done
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeEntryRow("interest", row._id)}
+                    className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100"
+                    title="Remove row"
+                  >
+                    <Trash2 size={15} strokeWidth={2.5} />
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
         )}
       </div>
 
-      {/* SUBMIT / CANCEL */}
-      <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row-reverse">
-        <button
-          type="submit"
-          disabled={saving}
-          className="min-h-[48px] w-full rounded-xl bg-slate-900 px-6 text-sm font-bold text-white shadow-md transition hover:bg-slate-800 active:scale-95 disabled:opacity-50 sm:w-auto"
-        >
-          {saving
-            ? "Saving..."
-            : initialData
-            ? "Save Changes"
-            : "Add Investment"}
-        </button>
+      {/* STICKY-FEEL FORM SUBMIT BAR */}
+      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
         {onCancel && (
           <button
             type="button"
-            disabled={saving}
             onClick={onCancel}
-            className="min-h-[48px] w-full rounded-xl bg-slate-100 px-6 text-sm font-bold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 sm:w-auto"
+            disabled={saving}
+            className="min-h-[48px] w-full rounded-2xl bg-slate-100 px-6 text-sm font-extrabold text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 sm:w-auto"
           >
             Cancel
           </button>
         )}
+        <button
+          type="submit"
+          disabled={saving}
+          className="min-h-[48px] w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-8 text-sm font-extrabold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500 active:scale-[0.98] disabled:opacity-50 sm:w-auto"
+        >
+          {saving
+            ? "Saving..."
+            : submitLabel || (initialData ? "Save Changes" : "Add Investment")}
+        </button>
       </div>
     </form>
-  );
-}
-
-function SubInvestmentRow({
-  row,
-  onChange,
-  onRemove,
-}: {
-  row: DraftEntry;
-  onChange: (patch: Partial<DraftEntry>) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div
-      className={`grid grid-cols-1 gap-2 rounded-xl p-3 ring-1 ring-inset transition sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center ${
-        row.isDone
-          ? "bg-slate-50 ring-slate-200"
-          : "bg-amber-50/60 ring-amber-200"
-      }`}
-    >
-      {/* Amount (positive to add, negative to withdraw) */}
-      <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-          ₹
-        </span>
-        <input
-          type="number"
-          required
-          step="any"
-          value={row.amount}
-          onChange={(e) => onChange({ amount: e.target.value })}
-          onWheel={(e) => (e.target as HTMLInputElement).blur()}
-          placeholder="Amount (+ add / - withdraw)"
-          className="w-full rounded-lg bg-white py-2 pl-7 pr-3 text-xs font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-      </div>
-
-      {/* Date */}
-      <input
-        type="date"
-        required
-        value={row.date}
-        onChange={(e) => onChange({ date: e.target.value })}
-        className="w-full rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500"
-      />
-
-      {/* Done / Not Done Toggle */}
-      <button
-        type="button"
-        onClick={() => onChange({ isDone: !row.isDone })}
-        title={
-          row.isDone
-            ? "Counted in totals — click to mark Not Done"
-            : "Excluded from totals — click to mark Done"
-        }
-        className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition active:scale-95 ${
-          row.isDone
-            ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-200"
-            : "bg-amber-100 text-amber-800 ring-1 ring-amber-300 hover:bg-amber-200"
-        }`}
-      >
-        {row.isDone ? (
-          <>
-            <CheckCircle2 size={13} strokeWidth={2.5} />
-            Done
-          </>
-        ) : (
-          <>
-            <CircleDashed size={13} strokeWidth={2.5} />
-            Not Done
-          </>
-        )}
-      </button>
-
-      {/* Delete row */}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="flex items-center justify-center rounded-lg bg-white p-2 text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
-        title="Remove entry"
-      >
-        <Trash2 size={14} strokeWidth={2.5} />
-      </button>
-    </div>
-  );
-}
-
-function InterestEntryRow({
-  row,
-  onChange,
-  onRemove,
-}: {
-  row: DraftEntry;
-  onChange: (patch: Partial<DraftEntry>) => void;
-  onRemove: () => void;
-}) {
-  return (
-    <div
-      className={`grid grid-cols-1 gap-2 rounded-xl p-3 ring-1 ring-inset transition sm:grid-cols-[1fr_1fr_auto_auto] sm:items-center ${
-        row.isDone
-          ? "bg-slate-50 ring-slate-200"
-          : "bg-amber-50/60 ring-amber-200"
-      }`}
-    >
-      {/* Amount (positive for profit, negative for loss — added directly) */}
-      <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-          ₹
-        </span>
-        <input
-          type="number"
-          required
-          step="any"
-          value={row.amount}
-          onChange={(e) => onChange({ amount: e.target.value })}
-          onWheel={(e) => (e.target as HTMLInputElement).blur()}
-          placeholder="Amount (+ profit / - loss)"
-          className="w-full rounded-lg bg-white py-2 pl-7 pr-3 text-xs font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-      </div>
-
-      {/* Date */}
-      <input
-        type="date"
-        required
-        value={row.date}
-        onChange={(e) => onChange({ date: e.target.value })}
-        className="w-full rounded-lg bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500"
-      />
-
-      {/* Done / Not Done Toggle */}
-      <button
-        type="button"
-        onClick={() => onChange({ isDone: !row.isDone })}
-        title={
-          row.isDone
-            ? "Counted in totals — click to mark Not Done"
-            : "Excluded from totals — click to mark Done"
-        }
-        className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition active:scale-95 ${
-          row.isDone
-            ? "bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-200"
-            : "bg-amber-100 text-amber-800 ring-1 ring-amber-300 hover:bg-amber-200"
-        }`}
-      >
-        {row.isDone ? (
-          <>
-            <CheckCircle2 size={13} strokeWidth={2.5} />
-            Done
-          </>
-        ) : (
-          <>
-            <CircleDashed size={13} strokeWidth={2.5} />
-            Not Done
-          </>
-        )}
-      </button>
-
-      {/* Delete row */}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="flex items-center justify-center rounded-lg bg-white p-2 text-slate-400 ring-1 ring-slate-200 transition hover:bg-rose-50 hover:text-rose-600 hover:ring-rose-200"
-        title="Remove entry"
-      >
-        <Trash2 size={14} strokeWidth={2.5} />
-      </button>
-    </div>
   );
 }
