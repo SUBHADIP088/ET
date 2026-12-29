@@ -68,7 +68,11 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/.well-known/") ||
     pathname.startsWith("/api/chatgpt/summary") ||
     pathname.startsWith("/api/chatgpt/transactions") ||
-    pathname.startsWith("/api/chatgpt/investments")
+    pathname.startsWith("/api/chatgpt/investments") ||
+    pathname === "/api/mcp" ||
+    pathname === "/api/oauth/register" ||
+    pathname === "/api/oauth/token" ||
+    pathname === "/api/oauth/authorize"
   ) {
     return NextResponse.next();
   }

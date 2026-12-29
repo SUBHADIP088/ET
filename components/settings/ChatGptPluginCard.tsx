@@ -71,6 +71,7 @@ export default function ChatGptPluginCard() {
     setTimeout(() => setCopiedField(null), 1800);
   }
 
+  const mcpUrl = `${origin}/api/mcp`;
   const openapiUrl = `${origin}/api/openapi.json`;
   const manifestUrl = `${origin}/.well-known/ai-plugin.json`;
 
@@ -139,6 +140,36 @@ export default function ChatGptPluginCard() {
               </>
             )}
           </button>
+        </div>
+
+        {/* ChatGPT MCP Connector Server URL */}
+        <div className="rounded-2xl bg-indigo-50/60 p-4 ring-1 ring-indigo-200/80">
+          <p className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+            ChatGPT Connector (MCP Server URL — Auto-Discovers OAuth)
+          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-2">
+            <code className="truncate text-xs font-extrabold text-slate-900">
+              {mcpUrl}
+            </code>
+            <button
+              type="button"
+              onClick={() => copyValue("mcp", mcpUrl)}
+              className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 ring-1 ring-slate-200"
+            >
+              {copiedField === "mcp" ? (
+                <span className="inline-flex items-center gap-1 text-emerald-600">
+                  <Check size={12} /> Copied
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <Copy size={12} /> Copy
+                </span>
+              )}
+            </button>
+          </div>
+          <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+            Paste this URL into ChatGPT → Settings → Connectors → Create, choose Dynamic Client Registration (DCR), and sign in to approve.
+          </p>
         </div>
 
         {/* Schema & Manifest URLs */}
