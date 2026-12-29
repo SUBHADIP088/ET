@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { getPublicOrigin } from "@/lib/publicOrigin";
 import clientPromise from "@/lib/mongodb";
 import { getSessionUser } from "@/lib/auth";
 
@@ -7,16 +8,17 @@ const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = getPublicOrigin(request);
   const user = await getSessionUser();
 
   if (!user) {
-    const loginUrl = new URL("/login", url.origin);
+    const loginUrl = new URL("/login", origin);
     loginUrl.searchParams.set("next", `${url.pathname}${url.search}`);
     return NextResponse.redirect(loginUrl);
   }
 
   // Forward OAuth params to the consent UI page
-  const consentUrl = new URL("/oauth/consent", url.origin);
+  const consentUrl = new URL("/oauth/consent", origin);
   url.searchParams.forEach((v, k) => consentUrl.searchParams.set(k, v));
   return NextResponse.redirect(consentUrl);
 }

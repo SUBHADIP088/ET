@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
+import { getPublicOrigin } from "@/lib/publicOrigin";
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const origin = `${url.protocol}//${url.host}`;
+  const origin = getPublicOrigin(request);
 
   return NextResponse.json(
     {

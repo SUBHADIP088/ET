@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getPublicOrigin } from "@/lib/publicOrigin";
 import clientPromise from "@/lib/mongodb";
 import { requirePluginAuth } from "@/lib/pluginAuth";
 
@@ -117,8 +118,7 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const origin = `${url.protocol}//${url.host}`;
+  const origin = getPublicOrigin(request);
   return NextResponse.json(
     {
       name: "et-expense-tracker-mcp",
@@ -130,8 +130,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const url = new URL(request.url);
-  const origin = `${url.protocol}//${url.host}`;
+  const origin = getPublicOrigin(request);
 
   const { user, error } = await requirePluginAuth(request);
   if (error || !user) {
