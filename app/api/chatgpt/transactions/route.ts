@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
-import { requirePluginAuth } from "@/lib/pluginAuth";
+import { requirePluginAuth, toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -23,10 +23,10 @@ export async function GET(request: Request) {
   const [expenses, incomes] = await Promise.all([
     type === "income"
       ? Promise.resolve([])
-      : db.collection("expenses").find({ userId: user.userId }).toArray(),
+      : db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
     type === "expense"
       ? Promise.resolve([])
-      : db.collection("income").find({ userId: user.userId }).toArray(),
+      : db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
   ]);
 
   const combined = [
@@ -96,15 +96,17 @@ export async function POST(request: Request) {
     const db = client.db(DB_NAME);
 
     const doc = {
-      userId: user.userId,
+      userId: toUserObjectId(user.userId),
       title,
       amount,
       category,
       date: Number.isNaN(date.getTime()) ? new Date() : date,
       description,
       notes: description,
+      paymentMethod: type === "expense" ? "Cash" : undefined,
       showInWeeklyBudget: type === "expense" ? true : undefined,
       createdAt: new Date(),
+      updatedAt: new Date(),
     };
 
     const targetCol = type === "income" ? "income" : "expenses";

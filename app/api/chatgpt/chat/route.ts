@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { requireAuth } from "@/lib/auth";
+import { toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -35,15 +36,17 @@ export async function POST(request: Request) {
 
       const col = type === "income" ? "income" : "expenses";
       await db.collection(col).insertOne({
-        userId: user.userId,
+        userId: toUserObjectId(user.userId),
         title,
         amount,
         category,
         date: new Date(),
         description: "Logged via ET ChatGPT Assistant",
         notes: "Logged via ET ChatGPT Assistant",
+        paymentMethod: type === "expense" ? "Cash" : undefined,
         showInWeeklyBudget: type === "expense" ? true : undefined,
         createdAt: new Date(),
+        updatedAt: new Date(),
       });
 
       return NextResponse.json({
@@ -60,12 +63,12 @@ export async function POST(request: Request) {
     const month = now.getMonth() + 1;
 
     const [expenses, incomes, investments, weeklyBudgets] = await Promise.all([
-      db.collection("expenses").find({ userId: user.userId }).toArray(),
-      db.collection("income").find({ userId: user.userId }).toArray(),
-      db.collection("investments").find({ userId: user.userId }).toArray(),
+      db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
+      db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
+      db.collection("investments").find({ userId: userIdFilter(user.userId) }).toArray(),
       db
         .collection("weeklybudgets")
-        .find({ userId: user.userId, year, month })
+        .find({ userId: userIdFilter(user.userId), year, month })
         .toArray(),
     ]);
 

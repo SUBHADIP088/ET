@@ -1,9 +1,22 @@
+import { ObjectId } from "mongodb";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { getSessionUser, SessionUser } from "@/lib/auth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
+
+export function toUserObjectId(userId: string): ObjectId {
+  return new ObjectId(userId);
+}
+
+/** Matches both ObjectId (webapp) and string userId records seamlessly */
+export function userIdFilter(userId: string) {
+  return ObjectId.isValid(userId)
+    ? { $in: [new ObjectId(userId), userId] }
+    : userId;
+}
+
 
 export function hashApiKey(rawKey: string): string {
   return crypto.createHash("sha256").update(rawKey).digest("hex");

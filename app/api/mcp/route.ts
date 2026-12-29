@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPublicOrigin } from "@/lib/publicOrigin";
 import clientPromise from "@/lib/mongodb";
-import { requirePluginAuth } from "@/lib/pluginAuth";
+import { requirePluginAuth, toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -214,10 +214,10 @@ export async function POST(request: Request) {
         const year = now.getFullYear();
         const month = now.getMonth() + 1;
         const [expenses, incomes, investments, weeklyBudgets] = await Promise.all([
-          db.collection("expenses").find({ userId: user.userId }).toArray(),
-          db.collection("income").find({ userId: user.userId }).toArray(),
-          db.collection("investments").find({ userId: user.userId }).toArray(),
-          db.collection("weeklybudgets").find({ userId: user.userId, year, month }).toArray(),
+          db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
+          db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
+          db.collection("investments").find({ userId: userIdFilter(user.userId) }).toArray(),
+          db.collection("weeklybudgets").find({ userId: userIdFilter(user.userId), year, month }).toArray(),
         ]);
 
         const totalExpense = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -254,10 +254,10 @@ export async function POST(request: Request) {
         const [expenses, incomes] = await Promise.all([
           type === "income"
             ? Promise.resolve([])
-            : db.collection("expenses").find({ userId: user.userId }).toArray(),
+            : db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
           type === "expense"
             ? Promise.resolve([])
-            : db.collection("income").find({ userId: user.userId }).toArray(),
+            : db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
         ]);
 
         const combined = [
@@ -305,15 +305,17 @@ export async function POST(request: Request) {
         }
 
         const doc = {
-          userId: user.userId,
+          userId: toUserObjectId(user.userId),
           title,
           amount,
           category,
           date: Number.isNaN(date.getTime()) ? new Date() : date,
           description,
           notes: description,
+          paymentMethod: type === "expense" ? "Cash" : undefined,
           showInWeeklyBudget: type === "expense" ? true : undefined,
           createdAt: new Date(),
+          updatedAt: new Date(),
         };
         const res = await db
           .collection(type === "income" ? "income" : "expenses")
@@ -330,7 +332,7 @@ export async function POST(request: Request) {
         const status = String(args.status || "active").toLowerCase();
         const list = await db
           .collection("investments")
-          .find({ userId: user.userId })
+          .find({ userId: userIdFilter(user.userId) })
           .sort({ createdAt: -1 })
           .toArray();
         const todayStr = new Date().toISOString().slice(0, 10);
@@ -366,7 +368,7 @@ export async function POST(request: Request) {
           throw new Error("Valid name and positive amount are required.");
         }
         const doc = {
-          userId: user.userId,
+          userId: toUserObjectId(user.userId),
           name,
           type,
           amount,

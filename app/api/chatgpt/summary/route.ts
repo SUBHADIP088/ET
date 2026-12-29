@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
-import { requirePluginAuth } from "@/lib/pluginAuth";
+import { requirePluginAuth, toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -16,12 +16,12 @@ export async function GET(request: Request) {
   const month = now.getMonth() + 1;
 
   const [expenses, incomes, investments, weeklyBudgets] = await Promise.all([
-    db.collection("expenses").find({ userId: user.userId }).toArray(),
-    db.collection("income").find({ userId: user.userId }).toArray(),
-    db.collection("investments").find({ userId: user.userId }).toArray(),
+    db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
+    db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
+    db.collection("investments").find({ userId: userIdFilter(user.userId) }).toArray(),
     db
       .collection("weeklybudgets")
-      .find({ userId: user.userId, year, month })
+      .find({ userId: userIdFilter(user.userId), year, month })
       .toArray(),
   ]);
 

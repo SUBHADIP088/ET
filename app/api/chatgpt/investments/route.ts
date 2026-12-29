@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
-import { requirePluginAuth } from "@/lib/pluginAuth";
+import { requirePluginAuth, toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const list = await db
     .collection("investments")
-    .find({ userId: user.userId })
+    .find({ userId: userIdFilter(user.userId) })
     .sort({ createdAt: -1 })
     .toArray();
 
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
     const db = client.db(DB_NAME);
 
     const doc = {
-      userId: user.userId,
+      userId: toUserObjectId(user.userId),
       name,
       type,
       amount,
