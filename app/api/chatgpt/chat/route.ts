@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import clientPromise from "@/lib/mongodb";
 import { requireAuth } from "@/lib/auth";
-import { toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
-
-const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
+import {
+  getFinancialSummary,
+  createTransaction,
+} from "@/lib/services/financeService";
 
 export async function POST(request: Request) {
   const { user, error } = await requireAuth();
@@ -19,10 +19,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const client = await clientPromise;
-    const db = client.db(DB_NAME);
-
-    // Quick-add natural language parser: e.g. "Add expense 450 Food Lunch" or "Add income 50000 Salary"
+    // Quick-add natural language parser: e.g. "add expense 450 Food Lunch"
     const quickAddMatch = message.match(
       /^add\s+(expense|income)\s+₹?(\d+(?:\.\d+)?)\s+([a-zA-Z]+)(?:\s+(.+))?$/i
     );
@@ -34,98 +31,25 @@ export async function POST(request: Request) {
         quickAddMatch[3].slice(1).toLowerCase();
       const title = (quickAddMatch[4] || `${category} ${type}`).trim();
 
-      const col = type === "income" ? "income" : "expenses";
-      await db.collection(col).insertOne({
-        userId: toUserObjectId(user.userId),
+      await createTransaction(user.userId, {
+        type,
         title,
         amount,
         category,
-        date: new Date(),
         description: "Logged via ET ChatGPT Assistant",
-        notes: "Logged via ET ChatGPT Assistant",
-        paymentMethod: type === "expense" ? "Cash" : undefined,
-        showInWeeklyBudget: type === "expense" ? true : undefined,
-        createdAt: new Date(),
-        updatedAt: new Date(),
       });
 
       return NextResponse.json({
-        reply: `Done! Logged ${type} **${title}** for **₹${amount.toLocaleString(
+        reply: `Done! Logged ${type} ${title} for ₹${amount.toLocaleString(
           "en-IN"
-        )}** under **${category}**. Refresh the page to see it in your ledger.`,
+        )} under ${category}. Refresh the page to see it in your ledger.`,
         source: "action",
       });
     }
 
-    // Gather live financial snapshot for this user
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    const summary = await getFinancialSummary(user.userId);
 
-    const [expenses, incomes, investments, weeklyBudgets] = await Promise.all([
-      db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
-      db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
-      db.collection("investments").find({ userId: userIdFilter(user.userId) }).toArray(),
-      db
-        .collection("weeklybudgets")
-        .find({ userId: userIdFilter(user.userId), year, month })
-        .toArray(),
-    ]);
-
-    const totalExpense = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-    const totalIncome = incomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-    const balance = totalIncome - totalExpense;
-
-    const monthExpenses = expenses.filter((e) => {
-      const d = new Date(e.date);
-      return d.getFullYear() === year && d.getMonth() + 1 === month;
-    });
-    const monthSpent = monthExpenses.reduce(
-      (s, e) => s + (Number(e.amount) || 0),
-      0
-    );
-    const monthBudget = weeklyBudgets.reduce(
-      (s, w) => s + (Number(w.budget) || 0),
-      0
-    );
-
-    const catMap = new Map<string, number>();
-    monthExpenses.forEach((e) => {
-      const c = String(e.category || "Other");
-      catMap.set(c, (catMap.get(c) || 0) + (Number(e.amount) || 0));
-    });
-    const topCats = Array.from(catMap.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4);
-
-    const todayStr = now.toISOString().slice(0, 10);
-    const activeInv = investments.filter((inv) =>
-      typeof inv.isActive === "boolean"
-        ? inv.isActive
-        : !inv.endDate || String(inv.endDate).slice(0, 10) >= todayStr
-    );
-    const activeInvested = activeInv.reduce(
-      (s, i) => s + (Number(i.amount) || 0),
-      0
-    );
-
-    const contextSummary = {
-      user: user.name,
-      currency: "INR (₹)",
-      totalIncome,
-      totalExpense,
-      balance,
-      currentMonthSpent: monthSpent,
-      currentMonthBudget: monthBudget,
-      topMonthCategories: topCats.map(([category, amount]) => ({
-        category,
-        amount,
-      })),
-      activeInvestmentsCount: activeInv.length,
-      activeInvestmentsBase: activeInvested,
-    };
-
-    // If OPENAI_API_KEY is configured, call ChatGPT API with live user context
+    // If OPENAI_API_KEY is configured, call OpenAI with the unified live snapshot
     const openaiKey = process.env.OPENAI_API_KEY;
     if (openaiKey) {
       const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
@@ -142,8 +66,8 @@ export async function POST(request: Request) {
             {
               role: "system",
               content: `You are the ET Expense Tracker AI Finance Assistant for ${user.name}. Answer concisely in INR (₹) using ONLY this live database snapshot: ${JSON.stringify(
-                contextSummary
-              )}. Remind the user they can also type "add expense 450 Food Lunch" to log a transaction instantly.`,
+                summary
+              )}.`,
             },
             { role: "user", content: message },
           ],
@@ -159,43 +83,50 @@ export async function POST(request: Request) {
       }
     }
 
-    // Smart local financial analyzer fallback when OPENAI_API_KEY isn't set yet
     const lower = message.toLowerCase();
     let reply = "";
     if (lower.includes("budget")) {
       reply =
-        monthBudget > 0
-          ? `This month you've spent ₹${monthSpent.toLocaleString(
+        summary.period.budgetLimit > 0
+          ? `This month you've spent ₹${summary.period.spent.toLocaleString(
               "en-IN"
-            )} out of your ₹${monthBudget.toLocaleString(
+            )} out of ₹${summary.period.budgetLimit.toLocaleString(
               "en-IN"
-            )} budget (₹${(monthBudget - monthSpent).toLocaleString(
-              "en-IN"
-            )} remaining).`
-          : `You've spent ₹${monthSpent.toLocaleString(
+            )} (${summary.period.budgetUsedPct}% used, ₹${(
+              summary.period.budgetRemaining ?? 0
+            ).toLocaleString("en-IN")} remaining).`
+          : `You've spent ₹${summary.period.spent.toLocaleString(
               "en-IN"
             )} this month, and no weekly budget limits are set yet in Analytics.`;
     } else if (lower.includes("invest") || lower.includes("portfolio")) {
-      reply = `You currently have ${
-        activeInv.length
-      } active investments totaling ₹${activeInvested.toLocaleString(
+      reply = `You have ${
+        summary.investments.activeCount
+      } active investments worth ₹${summary.investments.activeCurrentValue.toLocaleString(
         "en-IN"
-      )} in base principal.`;
+      )} (Net Invested ₹${summary.investments.activeNetInvested.toLocaleString(
+        "en-IN"
+      )}, Return ${
+        summary.investments.activeUnrealizedProfit >= 0 ? "+" : ""
+      }₹${summary.investments.activeUnrealizedProfit.toLocaleString("en-IN")} / ${
+        summary.investments.activeReturnPct
+      }%).`;
     } else if (lower.includes("top") || lower.includes("category")) {
       reply =
-        topCats.length > 0
-          ? `Top categories this month: ${topCats
-              .map(([c, a]) => `${c} (₹${a.toLocaleString("en-IN")})`)
+        summary.period.topCategories.length > 0
+          ? `Top categories this month: ${summary.period.topCategories
+              .map((c) => `${c.category} (₹${c.amount.toLocaleString("en-IN")}, ${c.sharePct}%)`)
               .join(", ")}.`
           : "No expenses recorded for this month yet.";
     } else {
-      reply = `Here's your live snapshot: Balance ₹${balance.toLocaleString(
+      reply = `Balance: ₹${summary.overall.balance.toLocaleString(
         "en-IN"
-      )} (Income ₹${totalIncome.toLocaleString(
+      )} (Income ₹${summary.overall.totalIncome.toLocaleString(
         "en-IN"
-      )} · Expenses ₹${totalExpense.toLocaleString(
+      )} · Expenses ₹${summary.overall.totalExpense.toLocaleString(
         "en-IN"
-      )}), ${activeInv.length} active investments. Tip: Type "add expense 450 Food Lunch" to log instantly, or add OPENAI_API_KEY in .env.local for full ChatGPT replies.`;
+      )}). Active portfolio: ₹${summary.investments.activeCurrentValue.toLocaleString(
+        "en-IN"
+      )}. Type "add expense 450 Food Lunch" to log instantly.`;
     }
 
     return NextResponse.json({ reply, source: "local" });

@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
+import { requirePluginAuth } from "@/lib/pluginAuth";
 import { getPublicOrigin } from "@/lib/publicOrigin";
-import clientPromise from "@/lib/mongodb";
-import { requirePluginAuth, toUserObjectId, userIdFilter } from "@/lib/pluginAuth";
-
-const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
+import {
+  getFinancialSummary,
+  listTransactions,
+  createTransaction,
+  updateTransaction,
+  deleteTransaction,
+  getBudgetReport,
+  getCategoryBreakdown,
+  listInvestments,
+  createInvestment,
+  updateInvestment,
+} from "@/lib/services/financeService";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -16,36 +25,31 @@ const MCP_TOOLS = [
   {
     name: "get_financial_summary",
     description:
-      "Get the user's overall financial summary in INR: total balance, total income, total expenses, current month budget vs spent, top categories, and active investments count.",
+      "Get the user's complete financial summary in INR: overall balance, total income, total expenses, savings rate, period budget vs spent, top spending categories, and exact active/inactive investment portfolio totals (including sub-investments, done interests, and FD daily accrual).",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        year: { type: "number", description: "Optional 4-digit year (defaults to current year)" },
+        month: { type: "number", description: "Optional month 1-12 (defaults to current month)" },
+      },
     },
   },
   {
     name: "list_transactions",
     description:
-      "List or search the user's expenses and income transactions.",
+      "List, filter, or search expenses and income transactions with totals. Supports filtering by type, category, keyword search, year/month, or exact date range.",
     inputSchema: {
       type: "object",
       properties: {
-        type: {
-          type: "string",
-          enum: ["all", "expense", "income"],
-          description: "Filter by transaction type (default: all)",
-        },
-        category: {
-          type: "string",
-          description: "Optional category name filter (e.g. Food, Shopping)",
-        },
-        search: {
-          type: "string",
-          description: "Optional text search across title, category, and notes",
-        },
-        limit: {
-          type: "number",
-          description: "Maximum transactions to return (1-50, default 20)",
-        },
+        type: { type: "string", enum: ["all", "expense", "income"] },
+        category: { type: "string" },
+        search: { type: "string" },
+        year: { type: "number" },
+        month: { type: "number", description: "1-12" },
+        startDate: { type: "string", description: "YYYY-MM-DD" },
+        endDate: { type: "string", description: "YYYY-MM-DD" },
+        sortBy: { type: "string", enum: ["newest", "oldest", "highest", "lowest"] },
+        limit: { type: "number", description: "1-100 (default 25)" },
       },
     },
   },
@@ -56,58 +60,119 @@ const MCP_TOOLS = [
       type: "object",
       required: ["title", "amount", "category"],
       properties: {
-        type: {
-          type: "string",
-          enum: ["expense", "income"],
-          description: "Transaction type (default: expense)",
-        },
-        title: { type: "string", description: "Short title or merchant name" },
-        amount: { type: "number", description: "Positive amount in INR" },
-        category: {
-          type: "string",
-          description: "Category (e.g. Food, Shopping, Transport, Bills, Salary)",
-        },
-        date: {
-          type: "string",
-          description: "Optional ISO date string (defaults to now)",
-        },
-        description: { type: "string", description: "Optional notes" },
+        type: { type: "string", enum: ["expense", "income"], default: "expense" },
+        title: { type: "string" },
+        amount: { type: "number" },
+        category: { type: "string" },
+        date: { type: "string", description: "ISO date string (defaults to now)" },
+        description: { type: "string" },
+        paymentMethod: { type: "string", description: "e.g. Cash, UPI, Credit Card (default Cash)" },
+        showInWeeklyBudget: { type: "boolean", description: "Default true for expenses" },
+      },
+    },
+  },
+  {
+    name: "update_transaction",
+    description: "Update an existing expense or income transaction by its id.",
+    inputSchema: {
+      type: "object",
+      required: ["id", "type"],
+      properties: {
+        id: { type: "string" },
+        type: { type: "string", enum: ["expense", "income"] },
+        title: { type: "string" },
+        amount: { type: "number" },
+        category: { type: "string" },
+        date: { type: "string" },
+        description: { type: "string" },
+        paymentMethod: { type: "string" },
+        showInWeeklyBudget: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "delete_transaction",
+    description: "Delete an expense or income transaction by its id and type.",
+    inputSchema: {
+      type: "object",
+      required: ["id", "type"],
+      properties: {
+        id: { type: "string" },
+        type: { type: "string", enum: ["expense", "income"] },
+      },
+    },
+  },
+  {
+    name: "get_budget_report",
+    description:
+      "Get the full monthly and week-by-week budget vs actual spending report for any year and month.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: { type: "number" },
+        month: { type: "number", description: "1-12" },
+      },
+    },
+  },
+  {
+    name: "get_category_breakdown",
+    description:
+      "Get category-by-category expense totals, transaction counts, and percentage shares for a specific month/year or all time.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        year: { type: "number" },
+        month: { type: "number", description: "1-12" },
       },
     },
   },
   {
     name: "list_investments",
     description:
-      "List the user's investments (active, inactive, or all) with amounts and dates.",
+      "List investments with exact calculated netInvested, currentValue, profit/loss, and returnPct (matching the webapp calculation engine).",
     inputSchema: {
       type: "object",
       properties: {
-        status: {
-          type: "string",
-          enum: ["active", "inactive", "all"],
-          description: "Filter by active/inactive status (default: active)",
-        },
+        status: { type: "string", enum: ["active", "inactive", "all"], default: "active" },
+        type: { type: "string", description: "Optional asset type filter (e.g. Fixed Deposit, Stocks, Gold)" },
+        search: { type: "string" },
       },
     },
   },
   {
     name: "add_investment",
-    description: "Add a new investment holding to ET Expense Tracker.",
+    description: "Create a new investment holding in ET Expense Tracker.",
     inputSchema: {
       type: "object",
       required: ["name", "amount", "type", "startDate"],
       properties: {
-        name: { type: "string", description: "Investment name" },
-        amount: { type: "number", description: "Initial amount in INR" },
-        type: {
-          type: "string",
-          description: "e.g. Fixed Deposit, Recurring Deposit, Stocks, Bond, Gold",
-        },
+        name: { type: "string" },
+        amount: { type: "number" },
+        type: { type: "string" },
         startDate: { type: "string", description: "YYYY-MM-DD" },
-        endDate: { type: "string", description: "Optional YYYY-MM-DD" },
-        endAmount: { type: "number", description: "Optional maturity amount" },
-        currentValue: { type: "number", description: "Optional current value" },
-        description: { type: "string", description: "Optional notes" },
+        endDate: { type: "string" },
+        endAmount: { type: "number" },
+        currentValue: { type: "number" },
+        description: { type: "string" },
+        autoFdInterest: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "update_investment",
+    description:
+      "Update an existing investment (e.g. update currentValue for Stocks/Gold, toggle isActive, or update endAmount/description).",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string" },
+        name: { type: "string" },
+        currentValue: { type: "number" },
+        endAmount: { type: "number" },
+        endDate: { type: "string" },
+        isActive: { type: "boolean" },
+        description: { type: "string" },
       },
     },
   },
@@ -123,6 +188,7 @@ export async function GET(request: Request) {
     {
       name: "et-expense-tracker-mcp",
       status: "ok",
+      toolsCount: MCP_TOOLS.length,
       oauthMetadata: `${origin}/.well-known/oauth-authorization-server`,
     },
     { headers: CORS_HEADERS }
@@ -131,8 +197,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const origin = getPublicOrigin(request);
-
   const { user, error } = await requirePluginAuth(request);
+
   if (error || !user) {
     return NextResponse.json(
       { error: "unauthorized", message: "Bearer token required" },
@@ -168,7 +234,6 @@ export async function POST(request: Request) {
   if (method === "notifications/initialized" || method === "notifications/cancelled") {
     return new NextResponse(null, { status: 202, headers: CORS_HEADERS });
   }
-
   if (method === "initialize") {
     return NextResponse.json(
       {
@@ -177,20 +242,15 @@ export async function POST(request: Request) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "et-expense-tracker", version: "1.0.0" },
+          serverInfo: { name: "et-expense-tracker", version: "2.0.0" },
         },
       },
       { headers: CORS_HEADERS }
     );
   }
-
   if (method === "ping") {
-    return NextResponse.json(
-      { jsonrpc: "2.0", id, result: {} },
-      { headers: CORS_HEADERS }
-    );
+    return NextResponse.json({ jsonrpc: "2.0", id, result: {} }, { headers: CORS_HEADERS });
   }
-
   if (method === "tools/list") {
     return NextResponse.json(
       { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } },
@@ -203,198 +263,127 @@ export async function POST(request: Request) {
     const toolName = String(params.name || "");
     const args = (params.arguments || {}) as Record<string, unknown>;
 
-    const client = await clientPromise;
-    const db = client.db(DB_NAME);
-
     try {
-      let resultPayload: unknown;
+      let data: unknown;
 
-      if (toolName === "get_financial_summary") {
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth() + 1;
-        const [expenses, incomes, investments, weeklyBudgets] = await Promise.all([
-          db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
-          db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
-          db.collection("investments").find({ userId: userIdFilter(user.userId) }).toArray(),
-          db.collection("weeklybudgets").find({ userId: userIdFilter(user.userId), year, month }).toArray(),
-        ]);
-
-        const totalExpense = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-        const totalIncome = incomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-        const monthExpenses = expenses.filter((e) => {
-          const d = new Date(e.date);
-          return d.getFullYear() === year && d.getMonth() + 1 === month;
-        });
-        const monthSpent = monthExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-        const monthBudget = weeklyBudgets.reduce((s, w) => s + (Number(w.budget) || 0), 0);
-        const todayStr = now.toISOString().slice(0, 10);
-        const activeInv = investments.filter((inv) =>
-          typeof inv.isActive === "boolean"
-            ? inv.isActive
-            : !inv.endDate || String(inv.endDate).slice(0, 10) >= todayStr
-        );
-
-        resultPayload = {
-          currency: "INR",
-          totalIncome,
-          totalExpense,
-          balance: totalIncome - totalExpense,
-          currentMonthSpent: monthSpent,
-          currentMonthBudget: monthBudget,
-          activeInvestmentsCount: activeInv.length,
-          activeInvestmentsBase: activeInv.reduce((s, i) => s + (Number(i.amount) || 0), 0),
-        };
-      } else if (toolName === "list_transactions") {
-        const type = String(args.type || "all").toLowerCase();
-        const category = String(args.category || "").trim().toLowerCase();
-        const search = String(args.search || "").trim().toLowerCase();
-        const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
-
-        const [expenses, incomes] = await Promise.all([
-          type === "income"
-            ? Promise.resolve([])
-            : db.collection("expenses").find({ userId: userIdFilter(user.userId) }).toArray(),
-          type === "expense"
-            ? Promise.resolve([])
-            : db.collection("income").find({ userId: userIdFilter(user.userId) }).toArray(),
-        ]);
-
-        const combined = [
-          ...expenses.map((e) => ({
-            id: String(e._id),
-            type: "expense",
-            title: String(e.title || ""),
-            amount: Number(e.amount) || 0,
-            category: String(e.category || "Other"),
-            date: e.date ? new Date(e.date).toISOString() : null,
-            description: String(e.description || e.notes || ""),
-          })),
-          ...incomes.map((i) => ({
-            id: String(i._id),
-            type: "income",
-            title: String(i.title || i.source || "Income"),
-            amount: Number(i.amount) || 0,
-            category: String(i.category || i.source || "Income"),
-            date: i.date ? new Date(i.date).toISOString() : null,
-            description: String(i.description || i.notes || ""),
-          })),
-        ]
-          .filter((item) => {
-            if (category && item.category.toLowerCase() !== category) return false;
-            if (search) {
-              const hay = `${item.title} ${item.category} ${item.description}`.toLowerCase();
-              if (!hay.includes(search)) return false;
+      switch (toolName) {
+        case "get_financial_summary":
+          data = await getFinancialSummary(user.userId, {
+            year: args.year ? Number(args.year) : undefined,
+            month: args.month ? Number(args.month) : undefined,
+          });
+          break;
+        case "list_transactions":
+          data = await listTransactions(user.userId, {
+            type: (args.type as "all" | "expense" | "income") || "all",
+            category: args.category ? String(args.category) : undefined,
+            search: args.search ? String(args.search) : undefined,
+            year: args.year ? Number(args.year) : undefined,
+            month: args.month ? Number(args.month) : undefined,
+            startDate: args.startDate ? String(args.startDate) : undefined,
+            endDate: args.endDate ? String(args.endDate) : undefined,
+            sortBy: (args.sortBy as "newest" | "oldest" | "highest" | "lowest") || "newest",
+            limit: args.limit ? Number(args.limit) : 25,
+          });
+          break;
+        case "add_transaction":
+          data = await createTransaction(user.userId, {
+            type: args.type === "income" ? "income" : "expense",
+            title: String(args.title || ""),
+            amount: Number(args.amount),
+            category: args.category ? String(args.category) : undefined,
+            date: args.date ? String(args.date) : undefined,
+            description: args.description ? String(args.description) : undefined,
+            paymentMethod: args.paymentMethod ? String(args.paymentMethod) : undefined,
+            showInWeeklyBudget:
+              args.showInWeeklyBudget !== undefined
+                ? Boolean(args.showInWeeklyBudget)
+                : true,
+          });
+          break;
+        case "update_transaction":
+          data = await updateTransaction(
+            user.userId,
+            String(args.id || ""),
+            args.type === "income" ? "income" : "expense",
+            {
+              title: args.title !== undefined ? String(args.title) : undefined,
+              amount: args.amount !== undefined ? Number(args.amount) : undefined,
+              category: args.category !== undefined ? String(args.category) : undefined,
+              date: args.date !== undefined ? String(args.date) : undefined,
+              description: args.description !== undefined ? String(args.description) : undefined,
+              paymentMethod: args.paymentMethod !== undefined ? String(args.paymentMethod) : undefined,
+              showInWeeklyBudget:
+                args.showInWeeklyBudget !== undefined
+                  ? Boolean(args.showInWeeklyBudget)
+                  : undefined,
             }
-            return true;
-          })
-          .sort((a, b) => (b.date ? new Date(b.date).getTime() : 0) - (a.date ? new Date(a.date).getTime() : 0))
-          .slice(0, limit);
-
-        resultPayload = { count: combined.length, transactions: combined };
-      } else if (toolName === "add_transaction") {
-        const type = args.type === "income" ? "income" : "expense";
-        const title = String(args.title || "").trim();
-        const amount = Number(args.amount);
-        const category = String(args.category || (type === "income" ? "Salary" : "Other")).trim();
-        const description = String(args.description || "").trim();
-        const date = args.date ? new Date(String(args.date)) : new Date();
-
-        if (!title || !Number.isFinite(amount) || amount <= 0) {
-          throw new Error("Valid title and positive amount are required.");
-        }
-
-        const doc = {
-          userId: toUserObjectId(user.userId),
-          title,
-          amount,
-          category,
-          date: Number.isNaN(date.getTime()) ? new Date() : date,
-          description,
-          notes: description,
-          paymentMethod: type === "expense" ? "Cash" : undefined,
-          showInWeeklyBudget: type === "expense" ? true : undefined,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
-        const res = await db
-          .collection(type === "income" ? "income" : "expenses")
-          .insertOne(doc);
-        resultPayload = {
-          success: true,
-          id: String(res.insertedId),
-          type,
-          title,
-          amount,
-          category,
-        };
-      } else if (toolName === "list_investments") {
-        const status = String(args.status || "active").toLowerCase();
-        const list = await db
-          .collection("investments")
-          .find({ userId: userIdFilter(user.userId) })
-          .sort({ createdAt: -1 })
-          .toArray();
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const mapped = list
-          .map((inv) => {
-            const isActive =
-              typeof inv.isActive === "boolean"
-                ? inv.isActive
-                : !inv.endDate || String(inv.endDate).slice(0, 10) >= todayStr;
-            return {
-              id: String(inv._id),
-              name: String(inv.name || ""),
-              type: String(inv.type || "Fixed Deposit"),
-              amount: Number(inv.amount) || 0,
-              startDate: inv.startDate ? String(inv.startDate).slice(0, 10) : null,
-              endDate: inv.endDate ? String(inv.endDate).slice(0, 10) : null,
-              endAmount: inv.endAmount ?? null,
-              currentValue: inv.currentValue ?? null,
-              isActive,
-            };
-          })
-          .filter((i) =>
-            status === "active" ? i.isActive : status === "inactive" ? !i.isActive : true
           );
-
-        resultPayload = { count: mapped.length, status, investments: mapped };
-      } else if (toolName === "add_investment") {
-        const name = String(args.name || "").trim();
-        const amount = Number(args.amount);
-        const type = String(args.type || "Fixed Deposit").trim();
-        const startDate = String(args.startDate || new Date().toISOString().slice(0, 10));
-        if (!name || !Number.isFinite(amount) || amount <= 0) {
-          throw new Error("Valid name and positive amount are required.");
-        }
-        const doc = {
-          userId: toUserObjectId(user.userId),
-          name,
-          type,
-          amount,
-          startDate,
-          endDate: args.endDate ? String(args.endDate) : null,
-          endAmount: args.endAmount !== undefined ? Number(args.endAmount) : null,
-          currentValue: args.currentValue !== undefined ? Number(args.currentValue) : null,
-          isActive: true,
-          autoFdInterest: false,
-          description: String(args.description || "").trim(),
-          subInvestments: [],
-          interests: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        };
-        const res = await db.collection("investments").insertOne(doc);
-        resultPayload = { success: true, id: String(res.insertedId), name, type, amount };
-      } else {
-        return NextResponse.json(
-          {
-            jsonrpc: "2.0",
-            id,
-            error: { code: -32601, message: `Unknown tool: ${toolName}` },
-          },
-          { headers: CORS_HEADERS }
-        );
+          break;
+        case "delete_transaction":
+          data = await deleteTransaction(
+            user.userId,
+            String(args.id || ""),
+            args.type === "income" ? "income" : "expense"
+          );
+          break;
+        case "get_budget_report":
+          data = await getBudgetReport(
+            user.userId,
+            args.year ? Number(args.year) : undefined,
+            args.month ? Number(args.month) : undefined
+          );
+          break;
+        case "get_category_breakdown":
+          data = await getCategoryBreakdown(
+            user.userId,
+            args.year ? Number(args.year) : undefined,
+            args.month ? Number(args.month) : undefined
+          );
+          break;
+        case "list_investments":
+          data = await listInvestments(user.userId, {
+            status: (args.status as "active" | "inactive" | "all") || "active",
+            type: args.type ? String(args.type) : undefined,
+            search: args.search ? String(args.search) : undefined,
+          });
+          break;
+        case "add_investment":
+          data = await createInvestment(user.userId, {
+            name: String(args.name || ""),
+            amount: Number(args.amount),
+            type: args.type ? String(args.type) : undefined,
+            startDate: args.startDate ? String(args.startDate) : undefined,
+            endDate: args.endDate ? String(args.endDate) : null,
+            endAmount: args.endAmount !== undefined ? Number(args.endAmount) : null,
+            currentValue: args.currentValue !== undefined ? Number(args.currentValue) : null,
+            description: args.description ? String(args.description) : undefined,
+            autoFdInterest: Boolean(args.autoFdInterest),
+          });
+          break;
+        case "update_investment":
+          data = await updateInvestment(user.userId, String(args.id || ""), {
+            name: args.name !== undefined ? String(args.name) : undefined,
+            currentValue:
+              args.currentValue !== undefined ? Number(args.currentValue) : undefined,
+            endAmount:
+              args.endAmount !== undefined ? Number(args.endAmount) : undefined,
+            endDate: args.endDate !== undefined ? String(args.endDate) : undefined,
+            isActive:
+              args.isActive !== undefined ? Boolean(args.isActive) : undefined,
+            description:
+              args.description !== undefined ? String(args.description) : undefined,
+          });
+          break;
+        default:
+          return NextResponse.json(
+            {
+              jsonrpc: "2.0",
+              id,
+              error: { code: -32601, message: `Unknown tool: ${toolName}` },
+            },
+            { headers: CORS_HEADERS }
+          );
       }
 
       return NextResponse.json(
@@ -402,7 +391,7 @@ export async function POST(request: Request) {
           jsonrpc: "2.0",
           id,
           result: {
-            content: [{ type: "text", text: JSON.stringify(resultPayload, null, 2) }],
+            content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
           },
         },
         { headers: CORS_HEADERS }
