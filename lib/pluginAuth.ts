@@ -64,7 +64,6 @@ export async function requirePluginAuth(
         username: String(keyDoc.username || "user"),
         name: String(keyDoc.name || keyDoc.username || "User"),
         role: keyDoc.role === "admin" ? "admin" : "user",
-        status: "approved",
       },
     };
   }
