@@ -33,9 +33,10 @@ button, input, select, textarea {
 }
 
 /* =========================================================================
-   SHARED DARK / COLOR-GRADE READABILITY & CONTRAST LAYER
-   Guarantees crystal-clear text, badges, hovers, dropdowns & inputs
-   across Dashboard, Transactions, Analytics, Investments & Settings.
+   MIDNIGHT FINTECH DARK THEME (html.dark) & COLOR GRADE (html.color-grade)
+   Matches deep navy canvas (#0B1120), slate-navy elevated cards (#141C2B),
+   crisp hairline borders, luminous emerald/violet/coral accents, and
+   high-contrast typography across every page.
    ========================================================================= */
 html.dark,
 html.color-grade {
@@ -44,11 +45,11 @@ html.color-grade {
 
 html.dark ::-webkit-scrollbar-thumb,
 html.color-grade ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #293548;
 }
 html.dark ::-webkit-scrollbar-thumb:hover,
 html.color-grade ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #3d4f6b;
 }
 
 /* Crisp High-Contrast Typography */
@@ -81,7 +82,7 @@ html.color-grade .text-slate-300 {
   color: #64748b !important;
 }
 
-/* Luminous Accent Text (Never dark-on-dark) */
+/* Luminous Fintech Accent Text */
 html.dark .text-indigo-500,
 html.dark .text-indigo-600,
 html.dark .text-indigo-700,
@@ -90,14 +91,14 @@ html.color-grade .text-indigo-500,
 html.color-grade .text-indigo-600,
 html.color-grade .text-indigo-700,
 html.color-grade .text-indigo-900 {
-  color: #a5b4fc !important;
+  color: #a78bfa !important;
 }
 
 html.dark .text-blue-600,
 html.dark .text-blue-700,
 html.color-grade .text-blue-600,
 html.color-grade .text-blue-700 {
-  color: #93c5fd !important;
+  color: #60a5fa !important;
 }
 
 html.dark .text-emerald-600,
@@ -106,7 +107,7 @@ html.dark .text-emerald-800,
 html.color-grade .text-emerald-600,
 html.color-grade .text-emerald-700,
 html.color-grade .text-emerald-800 {
-  color: #6ee7b7 !important;
+  color: #34d399 !important;
 }
 
 html.dark .text-rose-500,
@@ -117,7 +118,7 @@ html.color-grade .text-rose-500,
 html.color-grade .text-rose-600,
 html.color-grade .text-rose-700,
 html.color-grade .text-rose-800 {
-  color: #fda4af !important;
+  color: #fb7185 !important;
 }
 
 html.dark .text-amber-600,
@@ -126,10 +127,10 @@ html.dark .text-amber-800,
 html.color-grade .text-amber-600,
 html.color-grade .text-amber-700,
 html.color-grade .text-amber-800 {
-  color: #fcd34d !important;
+  color: #fbbf24 !important;
 }
 
-/* Pastel Tinted Badges & Headers -> Rich Translucent Dark Tints */
+/* Pastel Tinted Badges & Headers -> Translucent Glowing Dark Pills */
 html.dark .bg-indigo-50,
 html.dark .bg-indigo-50\/50,
 html.dark .bg-indigo-50\/60,
@@ -138,14 +139,14 @@ html.color-grade .bg-indigo-50,
 html.color-grade .bg-indigo-50\/50,
 html.color-grade .bg-indigo-50\/60,
 html.color-grade .bg-indigo-100 {
-  background-color: rgba(99, 102, 241, 0.2) !important;
+  background-color: rgba(139, 92, 246, 0.16) !important;
 }
 
 html.dark .bg-blue-50,
 html.dark .bg-blue-100,
 html.color-grade .bg-blue-50,
 html.color-grade .bg-blue-100 {
-  background-color: rgba(59, 130, 246, 0.2) !important;
+  background-color: rgba(59, 130, 246, 0.16) !important;
 }
 
 html.dark .bg-emerald-50,
@@ -154,7 +155,7 @@ html.dark .bg-emerald-100\/70,
 html.color-grade .bg-emerald-50,
 html.color-grade .bg-emerald-100,
 html.color-grade .bg-emerald-100\/70 {
-  background-color: rgba(16, 185, 129, 0.18) !important;
+  background-color: rgba(16, 185, 129, 0.16) !important;
 }
 
 html.dark .bg-rose-50,
@@ -163,83 +164,88 @@ html.dark .bg-rose-100\/70,
 html.color-grade .bg-rose-50,
 html.color-grade .bg-rose-100,
 html.color-grade .bg-rose-100\/70 {
-  background-color: rgba(244, 63, 94, 0.18) !important;
+  background-color: rgba(244, 63, 94, 0.16) !important;
 }
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-100,
 html.color-grade .bg-amber-50,
 html.color-grade .bg-amber-50\/50,
+html.color-grade .bg-amber-50\/60,
 html.color-grade .bg-amber-50\/70,
 html.color-grade .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.18) !important;
+  background-color: rgba(245, 158, 11, 0.16) !important;
 }
 
-/* Light Slate Gradient Card Fix (e.g. Sidebar "Need help?" box) */
+/* Light Slate Gradient Fix */
 html.dark .from-slate-50,
 html.color-grade .from-slate-50 {
-  --tw-gradient-from: rgba(30, 41, 59, 0.9) !important;
+  --tw-gradient-from: rgba(20, 28, 43, 0.95) !important;
 }
 html.dark .to-slate-100,
 html.color-grade .to-slate-100 {
-  --tw-gradient-to: rgba(15, 23, 42, 0.95) !important;
+  --tw-gradient-to: rgba(13, 19, 33, 0.98) !important;
 }
 
-/* Primary Dark Buttons -> High-Contrast Indigo so they never blend into dark cards */
+/* Primary Action Buttons -> Vibrant Violet-Indigo Fintech Pill */
 html.dark button.bg-slate-900,
 html.dark a.bg-slate-900,
 html.color-grade button.bg-slate-900,
 html.color-grade a.bg-slate-900 {
-  background: linear-gradient(135deg, #4f46e5, #6366f1) !important;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
   color: #ffffff !important;
-  box-shadow: 0 8px 20px -6px rgba(99, 102, 241, 0.45) !important;
+  box-shadow: 0 8px 22px -6px rgba(139, 92, 246, 0.45) !important;
 }
 html.dark button.bg-slate-900:hover,
 html.dark a.bg-slate-900:hover,
 html.color-grade button.bg-slate-900:hover,
 html.color-grade a.bg-slate-900:hover {
-  background: linear-gradient(135deg, #4338ca, #4f46e5) !important;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%) !important;
 }
 
 /* Active Segmented-Tab / Filter Buttons */
 html.dark button.bg-white,
 html.color-grade button.bg-white {
-  background: linear-gradient(135deg, #4f46e5, #6366f1) !important;
-  color: #ffffff !important;
+  background-color: #25334a !important;
+  color: #f8fafc !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 html.dark button.bg-white svg,
 html.color-grade button.bg-white svg {
-  color: #ffffff !important;
+  color: #34d399 !important;
 }
 
-/* Hover States (Never flash light grey/white on hover) */
+/* Hover States */
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-50\/50:hover,
 html.dark .hover\:bg-slate-50\/80:hover,
 html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover,
 html.dark .hover\:bg-slate-200:hover,
 html.color-grade .hover\:bg-slate-50:hover,
 html.color-grade .hover\:bg-slate-50\/50:hover,
 html.color-grade .hover\:bg-slate-50\/80:hover,
 html.color-grade .hover\:bg-slate-100:hover,
+html.color-grade .hover\:bg-slate-100\/80:hover,
 html.color-grade .hover\:bg-slate-200:hover {
-  background-color: rgba(148, 163, 184, 0.14) !important;
+  background-color: rgba(148, 163, 184, 0.12) !important;
 }
 
 html.dark .hover\:bg-indigo-50:hover,
 html.dark .hover\:bg-indigo-100:hover,
 html.color-grade .hover\:bg-indigo-50:hover,
 html.color-grade .hover\:bg-indigo-100:hover {
-  background-color: rgba(99, 102, 241, 0.28) !important;
+  background-color: rgba(139, 92, 246, 0.24) !important;
 }
 
 html.dark .hover\:bg-rose-50:hover,
 html.dark .hover\:bg-rose-100:hover,
 html.color-grade .hover\:bg-rose-50:hover,
 html.color-grade .hover\:bg-rose-100:hover {
-  background-color: rgba(244, 63, 94, 0.26) !important;
+  background-color: rgba(244, 63, 94, 0.24) !important;
 }
 
 html.dark .hover\:text-slate-900:hover,
@@ -256,9 +262,9 @@ html.dark textarea,
 html.dark input:focus,
 html.dark select:focus,
 html.dark textarea:focus {
-  background-color: #0f172a !important;
+  background-color: #0e1626 !important;
   color: #f8fafc !important;
-  border-color: rgba(148, 163, 184, 0.28) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
 }
 
 html.color-grade input,
@@ -267,14 +273,14 @@ html.color-grade textarea,
 html.color-grade input:focus,
 html.color-grade select:focus,
 html.color-grade textarea:focus {
-  background-color: rgba(15, 23, 42, 0.85) !important;
+  background-color: rgba(11, 17, 32, 0.88) !important;
   color: #f8fafc !important;
-  border-color: rgba(129, 140, 248, 0.35) !important;
+  border-color: rgba(139, 92, 246, 0.35) !important;
 }
 
 html.dark option,
 html.color-grade option {
-  background-color: #0f172a !important;
+  background-color: #0e1626 !important;
   color: #f8fafc !important;
 }
 
@@ -282,29 +288,29 @@ html.dark input::placeholder,
 html.dark textarea::placeholder,
 html.color-grade input::placeholder,
 html.color-grade textarea::placeholder {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
 /* =========================================================================
-   1. OBSIDIAN DARK MODE (html.dark)
+   1. MIDNIGHT FINTECH DARK THEME (html.dark — DEFAULT)
    ========================================================================= */
 html.dark,
 html.dark body {
-  background-color: #090e1a !important;
+  background-color: #0b1120 !important;
   color: #f8fafc !important;
 }
 
 html.dark main,
 html.dark .min-h-screen.bg-slate-50 {
-  background-color: #090e1a !important;
+  background-color: #0b1120 !important;
 }
 
-/* Nested subtle surfaces (transaction rows, pills, inputs wrappers) */
+/* Nested inner surfaces (transaction rows, pills, tracks) */
 html.dark .bg-slate-50,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/80,
 html.dark .bg-slate-50\/90 {
-  background-color: #162032 !important;
+  background-color: #192336 !important;
 }
 
 html.dark .bg-slate-100,
@@ -312,32 +318,34 @@ html.dark .bg-slate-100\/80,
 html.dark .bg-slate-200,
 html.dark .bg-slate-200\/50,
 html.dark .bg-slate-200\/70 {
-  background-color: #1e293b !important;
+  background-color: #1e2a40 !important;
 }
 
-/* Primary Cards, Modals & Dropdowns */
+/* Primary Elevated Cards, Modals & Dropdowns */
 html.dark .bg-white:not([data-debit-card="true"]):not(span):not(button),
 html.dark .bg-white\/95:not([data-debit-card="true"]):not(span):not(button),
 html.dark .bg-white\/90:not([data-debit-card="true"]):not(span):not(button),
 html.dark .bg-white\/85:not([data-debit-card="true"]):not(span):not(button),
 html.dark .bg-white\/80:not([data-debit-card="true"]):not(span):not(button),
 html.dark .bg-white\/75:not([data-debit-card="true"]):not(span):not(button) {
-  background-color: #111827 !important;
+  background-color: #141c2b !important;
+  box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 
-/* Small white badges/pills (spans with bg-white like category tags or week totals) */
+/* Small white badges/pills (spans with bg-white like week totals) */
 html.dark span.bg-white:not(.rounded-full) {
-  background-color: #1e293b !important;
+  background-color: #1e2a40 !important;
   color: #e2e8f0 !important;
 }
 
+/* Top Header & Desktop Sidebar */
 html.dark header,
 html.dark aside {
-  background-color: #0f172a !important;
-  border-color: rgba(148, 163, 184, 0.16) !important;
+  background-color: #111827 !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
 }
 
-/* Borders, Rings & Dividers in Dark Mode */
+/* Hairline Borders, Rings & Dividers */
 html.dark .border-slate-50,
 html.dark .border-slate-100,
 html.dark .border-slate-200,
@@ -347,12 +355,13 @@ html.dark .border-rose-100,
 html.dark .divide-slate-50 > :not(:first-child),
 html.dark .divide-slate-100 > :not(:first-child),
 html.dark .divide-slate-200 > :not(:first-child) {
-  border-color: rgba(148, 163, 184, 0.16) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
 }
 
 html.dark .ring-slate-900\/5,
 html.dark .ring-slate-200,
 html.dark .ring-slate-200\/80,
+html.dark .ring-slate-200\/70,
 html.dark .ring-slate-200\/50,
 html.dark .ring-slate-100,
 html.dark .ring-white,
@@ -363,23 +372,23 @@ html.dark .ring-rose-100,
 html.dark .ring-rose-200,
 html.dark .ring-indigo-100,
 html.dark .ring-indigo-200 {
-  --tw-ring-color: rgba(148, 163, 184, 0.2) !important;
+  --tw-ring-color: rgba(148, 163, 184, 0.16) !important;
 }
 
 html.dark tbody tr:hover {
-  background-color: rgba(30, 41, 59, 0.65) !important;
+  background-color: rgba(30, 42, 64, 0.7) !important;
 }
 
 /* =========================================================================
-   2. METALLIC DEBIT-CARD COLOR GRADE THEME (html.color-grade)
+   2. ENHANCED AMBIENT COLOR GRADE THEME (html.color-grade)
    ========================================================================= */
 html.color-grade,
 html.color-grade body {
   background:
-    radial-gradient(circle at 12% 10%, rgba(79, 70, 229, 0.24), transparent 36%),
-    radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.16), transparent 34%),
+    radial-gradient(circle at 12% 8%, rgba(139, 92, 246, 0.22), transparent 36%),
+    radial-gradient(circle at 88% 16%, rgba(16, 185, 129, 0.16), transparent 34%),
     radial-gradient(circle at 50% 92%, rgba(56, 189, 248, 0.14), transparent 40%),
-    linear-gradient(145deg, #060a14 0%, #0c1428 48%, #091020 100%) !important;
+    linear-gradient(145deg, #070b15 0%, #0d1529 50%, #091020 100%) !important;
   background-attachment: fixed !important;
   color: #f8fafc !important;
 }
@@ -389,12 +398,11 @@ html.color-grade .min-h-screen.bg-slate-50 {
   background: transparent !important;
 }
 
-/* Frosted Inner Rows & Surfaces */
 html.color-grade .bg-slate-50,
 html.color-grade .bg-slate-50\/50,
 html.color-grade .bg-slate-50\/80,
 html.color-grade .bg-slate-50\/90 {
-  background: rgba(15, 23, 42, 0.62) !important;
+  background: rgba(20, 28, 43, 0.72) !important;
 }
 
 html.color-grade .bg-slate-100,
@@ -402,10 +410,9 @@ html.color-grade .bg-slate-100\/80,
 html.color-grade .bg-slate-200,
 html.color-grade .bg-slate-200\/50,
 html.color-grade .bg-slate-200\/70 {
-  background: rgba(30, 41, 59, 0.72) !important;
+  background: rgba(30, 42, 64, 0.78) !important;
 }
 
-/* Metallic Debit-Card Gradient on All Website Cards & Panels */
 html.color-grade .bg-white:not([data-debit-card="true"]):not(span):not(button),
 html.color-grade .bg-white\/95:not([data-debit-card="true"]):not(span):not(button),
 html.color-grade .bg-white\/90:not([data-debit-card="true"]):not(span):not(button),
@@ -414,32 +421,29 @@ html.color-grade .bg-white\/80:not([data-debit-card="true"]):not(span):not(butto
 html.color-grade .bg-white\/75:not([data-debit-card="true"]):not(span):not(button) {
   background: linear-gradient(
     135deg,
-    rgba(15, 23, 42, 0.94) 0%,
-    rgba(23, 37, 84, 0.9) 52%,
-    rgba(15, 23, 42, 0.96) 100%
+    rgba(20, 28, 43, 0.94) 0%,
+    rgba(27, 36, 62, 0.9) 55%,
+    rgba(20, 28, 43, 0.96) 100%
   ) !important;
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Small white badges/pills inside Color Grade */
 html.color-grade span.bg-white:not(.rounded-full) {
-  background-color: rgba(30, 41, 59, 0.85) !important;
+  background-color: rgba(30, 42, 64, 0.85) !important;
   color: #e2e8f0 !important;
 }
 
-/* Sidebar & Header in Color Grade */
 html.color-grade aside,
 html.color-grade header {
   background: linear-gradient(
     180deg,
-    rgba(10, 15, 30, 0.95) 0%,
-    rgba(18, 27, 54, 0.93) 100%
+    rgba(13, 19, 33, 0.96) 0%,
+    rgba(19, 28, 49, 0.94) 100%
   ) !important;
   backdrop-filter: blur(18px);
-  border-color: rgba(129, 140, 248, 0.22) !important;
+  border-color: rgba(139, 92, 246, 0.22) !important;
 }
 
-/* Borders, Rings & Dividers in Color Grade */
 html.color-grade .border-slate-50,
 html.color-grade .border-slate-100,
 html.color-grade .border-slate-200,
@@ -449,12 +453,13 @@ html.color-grade .border-rose-100,
 html.color-grade .divide-slate-50 > :not(:first-child),
 html.color-grade .divide-slate-100 > :not(:first-child),
 html.color-grade .divide-slate-200 > :not(:first-child) {
-  border-color: rgba(129, 140, 248, 0.2) !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
 }
 
 html.color-grade .ring-slate-900\/5,
 html.color-grade .ring-slate-200,
 html.color-grade .ring-slate-200\/80,
+html.color-grade .ring-slate-200\/70,
 html.color-grade .ring-slate-200\/50,
 html.color-grade .ring-slate-100,
 html.color-grade .ring-white,
@@ -465,12 +470,13 @@ html.color-grade .ring-rose-100,
 html.color-grade .ring-rose-200,
 html.color-grade .ring-indigo-100,
 html.color-grade .ring-indigo-200 {
-  --tw-ring-color: rgba(129, 140, 248, 0.26) !important;
+  --tw-ring-color: rgba(139, 92, 246, 0.24) !important;
 }
 
 html.color-grade tbody tr:hover {
-  background-color: rgba(99, 102, 241, 0.14) !important;
+  background-color: rgba(139, 92, 246, 0.14) !important;
 }
+
 /* =========================================================================
    3. MOBILE-FIRST HERO INPUTS & BOTTOM NAVIGATION BAR THEME RULES
    ========================================================================= */
@@ -484,15 +490,15 @@ html.color-grade input.bg-transparent:focus {
 }
 
 html.dark nav[aria-label="Mobile navigation"] {
-  background-color: rgba(15, 23, 42, 0.94) !important;
-  border-color: rgba(148, 163, 184, 0.18) !important;
+  background-color: rgba(17, 24, 39, 0.96) !important;
+  border-color: rgba(148, 163, 184, 0.14) !important;
 }
 
 html.color-grade nav[aria-label="Mobile navigation"] {
   background: linear-gradient(
     180deg,
-    rgba(10, 15, 30, 0.96) 0%,
-    rgba(18, 27, 54, 0.96) 100%
+    rgba(13, 19, 33, 0.97) 0%,
+    rgba(19, 28, 49, 0.97) 100%
   ) !important;
-  border-color: rgba(129, 140, 248, 0.28) !important;
+  border-color: rgba(139, 92, 246, 0.26) !important;
 }

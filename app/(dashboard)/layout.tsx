@@ -4,6 +4,7 @@ import { useState } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
+import ChatGptAssistant from "@/components/layout/ChatGptAssistant";
 
 export default function DashboardLayout({
   children,
@@ -21,6 +22,7 @@ export default function DashboardLayout({
         {children}
       </main>
 
+      <ChatGptAssistant />
       <MobileBottomNav />
     </div>
   );

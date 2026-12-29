@@ -204,117 +204,244 @@ export default function InvestmentDashboardTab({
 
   return (
     <div className="space-y-8">
-      {/* TOP HERO METAL DEBIT CARDS (ACTIVE INVESTMENTS ONLY) */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Hero Card 1: Profit from Active Investments */}
-        <div
-          data-debit-card="true"
-          className={`group relative overflow-hidden rounded-[26px] p-6 text-white shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-2xl sm:p-7 ${
-            activeProfit >= 0
-              ? "bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-900 ring-1 ring-emerald-400/25"
-              : "bg-gradient-to-br from-slate-950 via-rose-950 to-red-900 ring-1 ring-rose-400/25"
-          }`}
-        >
-          <div
-            className={`pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full blur-3xl ${
-              activeProfit >= 0 ? "bg-emerald-400/25" : "bg-rose-400/25"
-            }`}
-          />
-          <div className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-white/10 blur-3xl" />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.12)_0%,rgba(255,255,255,0.02)_42%,rgba(255,255,255,0)_60%)]" />
+      {/* TOP PORTFOLIO HERO CARD + ASSET ALLOCATION (MATCHING MIDNIGHT FINTECH THEME) */}
+      {(() => {
+        const currentPortfolioValue = totalActiveInvested + activeProfit;
+        const allocationPalette = [
+          "bg-teal-400",
+          "bg-violet-500",
+          "bg-amber-400",
+          "bg-blue-500",
+          "bg-rose-400",
+          "bg-emerald-400",
+        ];
+        const byTypeMap = new Map<string, number>();
+        activeInvestments.forEach((inv) => {
+          const label = formatInvestmentType(inv.type);
+          const val = Math.max(0, getNetInvested(inv) + getInvestmentProfit(inv));
+          byTypeMap.set(label, (byTypeMap.get(label) || 0) + val);
+        });
+        const allocations = Array.from(byTypeMap.entries())
+          .map(([label, value], idx) => ({
+            label,
+            value,
+            pct:
+              currentPortfolioValue > 0
+                ? (value / currentPortfolioValue) * 100
+                : 0,
+            color: allocationPalette[idx % allocationPalette.length],
+          }))
+          .sort((a, b) => b.value - a.value);
 
-          <div className="relative flex flex-col justify-between gap-6">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-white/90">
-                Profit from Active Investments
-              </p>
-              <div
-                className={`flex h-10 w-10 items-center justify-center rounded-xl backdrop-blur-md ring-1 ${
-                  activeProfit >= 0
-                    ? "bg-emerald-400/15 text-emerald-300 ring-emerald-300/30"
-                    : "bg-rose-400/15 text-rose-300 ring-rose-300/30"
-                }`}
-              >
-                {activeProfit >= 0 ? (
-                  <TrendingUp size={20} strokeWidth={2.5} />
-                ) : (
-                  <ArrowDownRight size={20} strokeWidth={2.5} />
-                )}
-              </div>
-            </div>
-
-            <p
-              className={`text-3xl font-black tracking-tight tabular-nums sm:text-4xl ${
-                activeProfit >= 0 ? "text-emerald-300" : "text-rose-300"
+        return (
+          <div className="space-y-5">
+            {/* Hero Portfolio Value Card (Deep Indigo -> Teal Gradient) */}
+            <div
+              data-debit-card="true"
+              className={`group relative overflow-hidden rounded-[26px] p-6 text-white shadow-2xl transition-all duration-300 sm:p-7 ${
+                activeProfit >= 0
+                  ? "bg-gradient-to-br from-[#1D1E42] via-[#152D40] to-[#11434A] ring-1 ring-teal-400/30"
+                  : "bg-gradient-to-br from-[#23193E] via-[#311A2E] to-[#451726] ring-1 ring-rose-400/30"
               }`}
             >
-              {formatINR(activeProfit, true)}
-            </p>
+              <div
+                className={`pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full blur-3xl ${
+                  activeProfit >= 0 ? "bg-teal-400/20" : "bg-rose-400/20"
+                }`}
+              />
+              <div className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-indigo-400/20 blur-3xl" />
+              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.09)_0%,rgba(255,255,255,0.01)_45%,rgba(255,255,255,0)_65%)]" />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-white/90 ring-1 ring-white/15 backdrop-blur-sm">
-                  {activeInvestments.length} Active{" "}
-                  {activeInvestments.length === 1 ? "Holding" : "Holdings"}
-                </span>
-                {totalActiveInvested > 0 && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold ring-1 backdrop-blur-sm ${
-                      activeReturnPct >= 0
-                        ? "bg-emerald-400/20 text-emerald-200 ring-emerald-300/30"
-                        : "bg-rose-400/20 text-rose-200 ring-rose-300/30"
-                    }`}
-                  >
-                    <Percent size={11} strokeWidth={2.5} />
-                    {activeReturnPct >= 0 ? "+" : ""}
-                    {activeReturnPct.toFixed(2)}% Return
+              <div className="relative space-y-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-300/80">
+                      Total Portfolio Value (Active)
+                    </p>
+                    <p className="mt-1.5 text-3xl font-black tracking-tight text-white tabular-nums sm:text-4xl">
+                      {formatINR(currentPortfolioValue)}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ring-1 backdrop-blur-sm ${
+                          activeProfit >= 0
+                            ? "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30"
+                            : "bg-rose-500/15 text-rose-300 ring-rose-400/30"
+                        }`}
+                      >
+                        {activeProfit >= 0 ? (
+                          <TrendingUp size={13} strokeWidth={2.5} />
+                        ) : (
+                          <ArrowDownRight size={13} strokeWidth={2.5} />
+                        )}
+                        {formatINR(activeProfit, true)} (
+                        {activeReturnPct >= 0 ? "+" : ""}
+                        {activeReturnPct.toFixed(2)}%)
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/85 ring-1 ring-white/15">
+                        {activeInvestments.length} Active{" "}
+                        {activeInvestments.length === 1 ? "Holding" : "Holdings"}
+                      </span>
+                    </div>
+                  </div>
+                  <CardNetworkMark />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-xs font-semibold text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet size={13} className="text-teal-300" />
+                    Invested:{" "}
+                    <strong className="font-extrabold text-white tabular-nums">
+                      {formatINR(totalActiveInvested)}
+                    </strong>
                   </span>
-                )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <IndianRupee size={13} className="text-indigo-300" />
+                    Base:{" "}
+                    <strong className="font-extrabold text-white tabular-nums">
+                      {formatINR(activeInitialPrincipal)}
+                    </strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers size={13} className="text-violet-300" />
+                    Sub-Investments Net:{" "}
+                    <strong className="font-extrabold text-white tabular-nums">
+                      {formatINR(activeSubNet, true)}
+                    </strong>
+                  </span>
+                </div>
               </div>
-              <CardNetworkMark />
             </div>
+
+            {/* Segmented Asset Allocation Card */}
+            {allocations.length > 0 && (
+              <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
+                    Asset Allocation
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500">
+                    {allocations.length}{" "}
+                    {allocations.length === 1 ? "Category" : "Categories"}
+                  </span>
+                </div>
+
+                {/* Multi-Segment Progress Bar */}
+                <div className="mt-3.5 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70 gap-0.5">
+                  {allocations.map((item) => (
+                    <div
+                      key={item.label}
+                      style={{ width: `${Math.max(item.pct, 2)}%` }}
+                      className={`h-full first:rounded-l-full last:rounded-r-full ${item.color}`}
+                      title={`${item.label}: ${item.pct.toFixed(1)}%`}
+                    />
+                  ))}
+                </div>
+
+                {/* Legend */}
+                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+                  {allocations.map((item) => (
+                    <div key={item.label} className="flex items-center gap-2">
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${item.color}`}
+                      />
+                      <div>
+                        <p className="text-xs font-bold text-slate-800 leading-none">
+                          {item.label}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
+                          {item.pct.toFixed(1)}%
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Growth Performance SVG Curve (matching image_e9e754 Part 1) */}
+            {activeInvestments.length > 0 && (() => {
+              const sortedByDate = [...activeInvestments].sort(
+                (a, b) =>
+                  new Date(a.startDate).getTime() - new Date(b.startDate).getTime()
+              );
+              let runningVal = 0;
+              const pts = sortedByDate.map((inv) => {
+                runningVal += getNetInvested(inv) + getInvestmentProfit(inv);
+                return {
+                  label: formatDateShort(inv.startDate),
+                  val: runningVal,
+                };
+              });
+              if (pts.length === 1) {
+                pts.unshift({ label: "Start", val: Math.max(0, pts[0].val * 0.85) });
+              }
+              const w = 520;
+              const h = 130;
+              const padX = 24;
+              const padY = 18;
+              const maxV = Math.max(...pts.map((p) => p.val), 1);
+              const minV = Math.min(...pts.map((p) => p.val), 0);
+              const span = Math.max(maxV - minV, 1);
+              const coords = pts.map((p, idx) => ({
+                x: padX + (idx / Math.max(pts.length - 1, 1)) * (w - padX * 2),
+                y: padY + (1 - (p.val - minV) / span) * (h - padY * 2),
+                ...p,
+              }));
+              let d = `M ${coords[0].x} ${coords[0].y}`;
+              for (let i = 0; i < coords.length - 1; i++) {
+                const cpX = (coords[i].x + coords[i + 1].x) / 2;
+                d += ` C ${cpX} ${coords[i].y}, ${cpX} ${coords[i + 1].y}, ${coords[i + 1].x} ${coords[i + 1].y}`;
+              }
+              const areaD = `${d} L ${coords[coords.length - 1].x} ${h - padY} L ${coords[0].x} ${h - padY} Z`;
+
+              return (
+                <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-900/5 sm:p-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-extrabold tracking-tight text-slate-900">
+                      Growth Performance
+                    </h3>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-600 ring-1 ring-emerald-200 tabular-nums">
+                      {formatINR(currentPortfolioValue)} ({activeReturnPct >= 0 ? "+" : ""}
+                      {activeReturnPct.toFixed(1)}%)
+                    </span>
+                  </div>
+                  <svg
+                    viewBox={`0 0 ${w} ${h}`}
+                    className="mt-3 h-32 w-full"
+                    role="img"
+                    aria-label="Portfolio growth performance curve"
+                  >
+                    <defs>
+                      <linearGradient id="invGrowthGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#34d399" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="#34d399" stopOpacity="0.0" />
+                      </linearGradient>
+                    </defs>
+                    <path d={areaD} fill="url(#invGrowthGrad)" />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="#34d399"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx={coords[coords.length - 1].x}
+                      cy={coords[coords.length - 1].y}
+                      r="5"
+                      fill="#34d399"
+                      stroke="#141c2b"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </div>
+              );
+            })()}
+
           </div>
-        </div>
-
-        {/* Hero Card 2: Total Active Invested Amount */}
-        <div
-          data-debit-card="true"
-          className="group relative overflow-hidden rounded-[26px] bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl ring-1 ring-indigo-400/25 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-2xl sm:p-7"
-        >
-          <div className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full bg-indigo-400/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-violet-400/20 blur-3xl" />
-          <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,rgba(255,255,255,0.12)_0%,rgba(255,255,255,0.02)_42%,rgba(255,255,255,0)_60%)]" />
-
-          <div className="relative flex flex-col justify-between gap-6">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-white/90">
-                Total Active Invested Amount
-              </p>
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-400/15 text-indigo-300 ring-1 ring-indigo-300/30 backdrop-blur-md">
-                <Wallet size={20} strokeWidth={2.5} />
-              </div>
-            </div>
-
-            <p className="text-3xl font-black tracking-tight text-white tabular-nums sm:text-4xl">
-              {formatINR(totalActiveInvested)}
-            </p>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-white/90 ring-1 ring-white/15 backdrop-blur-sm">
-                  <IndianRupee size={11} strokeWidth={2.5} />
-                  Base: {formatINR(activeInitialPrincipal)}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-400/20 px-2.5 py-1 font-bold text-indigo-200 ring-1 ring-indigo-300/30 backdrop-blur-sm">
-                  <Layers size={11} strokeWidth={2.5} />
-                  Sub-Investments Net: {formatINR(activeSubNet, true)}
-                </span>
-              </div>
-              <CardNetworkMark />
-            </div>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* BOTTOM CARDS: SLEEK DEBIT CARDS WITH ACCORDION DETAILS */}
       <div className="space-y-5">

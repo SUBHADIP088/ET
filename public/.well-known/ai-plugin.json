@@ -1,0 +1,18 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "ET Expense Tracker",
+  "name_for_model": "et_expense_tracker",
+  "description_for_human": "View your balances, monthly budget, transactions, and active investments, or log new expenses and investments from ChatGPT.",
+  "description_for_model": "Personal finance assistant for ET Expense Tracker. Use this plugin to fetch the user's financial summary, list or search expenses and income, log new expenses or income, view active and inactive investments with returns, and add new investments.",
+  "auth": {
+    "type": "user_http",
+    "authorization_type": "bearer"
+  },
+  "api": {
+    "type": "openapi",
+    "url": "/api/openapi.json"
+  },
+  "logo_url": "/favicon.ico",
+  "contact_email": "support@example.com",
+  "legal_info_url": "/settings"
+}

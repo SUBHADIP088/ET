@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   Plus,
+  Search,
   Pencil,
   Trash2,
   X,
@@ -37,6 +38,19 @@ const CATEGORIES = [
   "Groceries",
   "Other",
 ];
+
+const CATEGORY_TILE_STYLES: Record<string, string> = {
+  Shopping: "bg-gradient-to-br from-orange-500 to-amber-600 text-white",
+  Food: "bg-gradient-to-br from-amber-500 to-yellow-600 text-white",
+  Transport: "bg-gradient-to-br from-cyan-500 to-sky-600 text-white",
+  Bills: "bg-gradient-to-br from-blue-500 to-indigo-600 text-white",
+  Entertainment: "bg-gradient-to-br from-violet-500 to-purple-600 text-white",
+  Healthcare: "bg-gradient-to-br from-rose-500 to-pink-600 text-white",
+  Education: "bg-gradient-to-br from-indigo-500 to-blue-600 text-white",
+  Travel: "bg-gradient-to-br from-teal-500 to-cyan-600 text-white",
+  Groceries: "bg-gradient-to-br from-lime-500 to-emerald-600 text-white",
+  Other: "bg-gradient-to-br from-slate-600 to-slate-700 text-white",
+};
 
 const CATEGORY_ICONS: Record<string, any> = {
   Food: Utensils,
@@ -199,6 +213,10 @@ export default function TransactionsPage() {
   const [form, setForm] = useState<ExpenseForm>(getInitialForm());
   const [saving, setSaving] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [typeFilter, setTypeFilter] = useState<"all" | "expense" | "income">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [thisMonthOnly, setThisMonthOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"newest" | "high">("newest");
 
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
   const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
@@ -395,10 +413,33 @@ export default function TransactionsPage() {
     }
   }
 
-  const filteredExpenses =
-    selectedCategory === "All"
-      ? expenses
-      : expenses.filter((expense) => expense.category === selectedCategory);
+  const filteredExpenses = expenses
+    .filter((expense) => {
+      if (typeFilter !== "all" && expense.type !== typeFilter) return false;
+      if (selectedCategory !== "All" && expense.category !== selectedCategory)
+        return false;
+      if (thisMonthOnly) {
+        const d = new Date(expense.date);
+        const now = new Date();
+        if (
+          d.getMonth() !== now.getMonth() ||
+          d.getFullYear() !== now.getFullYear()
+        ) {
+          return false;
+        }
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const hay = `${expense.title} ${expense.category} ${expense.description || ""} ${expense.notes || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) =>
+      sortBy === "high"
+        ? (Number(b.amount) || 0) - (Number(a.amount) || 0)
+        : new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
 
   const groupedData = groupTransactions(filteredExpenses);
 
@@ -435,7 +476,7 @@ export default function TransactionsPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <div
           data-debit-card="true"
-          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-900 p-5 text-white shadow-lg ring-1 ring-emerald-400/25"
+          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#1D1E42] via-[#152D40] to-[#11434A] p-5 text-white shadow-lg ring-1 ring-emerald-400/25"
         >
           <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-emerald-400/20 blur-2xl" />
           <div className="relative flex items-center justify-between">
@@ -455,7 +496,7 @@ export default function TransactionsPage() {
 
         <div
           data-debit-card="true"
-          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-slate-950 via-rose-950 to-red-950 p-5 text-white shadow-lg ring-1 ring-rose-400/25"
+          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#23193E] via-[#311A2E] to-[#451726] p-5 text-white shadow-lg ring-1 ring-rose-400/25"
         >
           <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rose-400/20 blur-2xl" />
           <div className="relative flex items-center justify-between">
@@ -475,7 +516,7 @@ export default function TransactionsPage() {
 
         <div
           data-debit-card="true"
-          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-950 p-5 text-white shadow-lg ring-1 ring-indigo-400/25"
+          className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#172542] via-[#201E46] to-[#341948] p-5 text-white shadow-lg ring-1 ring-indigo-400/25"
         >
           <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-indigo-400/20 blur-2xl" />
           <div className="relative flex items-center justify-between">
@@ -500,30 +541,107 @@ export default function TransactionsPage() {
 
       {/* LIST & FILTER */}
       <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
-        {/* Toolbar */}
-        <div className="flex flex-col gap-4 border-b border-slate-100 bg-slate-50/50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100">
-              <ReceiptText size={16} strokeWidth={2.5} />
+        {/* Toolbar: Segmented Tabs + Search + Quick Filter Pills (Screenshot Style) */}
+        <div className="space-y-4 border-b border-slate-100 bg-slate-50/50 p-4 sm:p-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {/* All / Expenses / Income Segmented Bar */}
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1 sm:w-80">
+              {(
+                [
+                  { id: "all", label: "All" },
+                  { id: "expense", label: "Expenses" },
+                  { id: "income", label: "Income" },
+                ] as const
+              ).map((tab) => {
+                const active = typeFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setTypeFilter(tab.id)}
+                    className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                      active
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900">
-                Transaction History
-              </h2>
-              <p className="text-xs font-medium text-slate-500">
-                Showing {filteredExpenses.length}{" "}
-                {filteredExpenses.length === 1 ? "item" : "items"}
-              </p>
+
+            <div className="w-full sm:w-52">
+              <CustomSelect
+                value={selectedCategory}
+                onChange={(val: string) => setSelectedCategory(val)}
+                options={["All", ...CATEGORIES]}
+                placeholder="Filter Category"
+              />
             </div>
           </div>
 
-          <div className="w-full sm:w-56">
-            <CustomSelect
-              value={selectedCategory}
-              onChange={(val: string) => setSelectedCategory(val)}
-              options={["All", ...CATEGORIES]}
-              placeholder="Filter Category"
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search transactions, notes, categories..."
+              className="min-h-[44px] w-full rounded-2xl bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-slate-900 outline-none ring-1 ring-inset ring-slate-200 transition focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
             />
+          </div>
+
+          {/* Quick Filter Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setThisMonthOnly((v) => !v)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                thisMonthOnly
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"
+              }`}
+            >
+              This Month
+            </button>
+            {["Food", "Shopping", "Transport", "Bills"].map((cat) => {
+              const active = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() =>
+                    setSelectedCategory(active ? "All" : cat)
+                  }
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() =>
+                setSortBy((prev) => (prev === "high" ? "newest" : "high"))
+              }
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                sortBy === "high"
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"
+              }`}
+            >
+              High to Low
+            </button>
+            <span className="ml-auto text-xs font-semibold text-slate-500 tabular-nums">
+              {filteredExpenses.length}{" "}
+              {filteredExpenses.length === 1 ? "transaction" : "transactions"}
+            </span>
           </div>
         </div>
 
@@ -706,10 +824,12 @@ export default function TransactionsPage() {
                                               >
                                                 <div className="flex items-start gap-3.5 sm:items-center">
                                                   <div
-                                                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset transition-colors ${
+                                                    data-debit-card="true"
+                                                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm transition-colors ${
                                                       isIncome
-                                                        ? "bg-emerald-100 text-emerald-700 ring-emerald-200"
-                                                        : "bg-white text-slate-600 ring-slate-200"
+                                                        ? "bg-gradient-to-br from-emerald-500 to-green-600 text-white"
+                                                        : CATEGORY_TILE_STYLES[expense.category] ||
+                                                          CATEGORY_TILE_STYLES.Other
                                                     }`}
                                                   >
                                                     <PrimaryIcon
@@ -837,7 +957,7 @@ export default function TransactionsPage() {
       {/* MOBILE FAB */}
       <button
         onClick={openAddModal}
-        className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xl shadow-indigo-600/35 ring-4 ring-white/90 transition-transform active:scale-95 md:hidden"
+        className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xl shadow-indigo-600/35 ring-2 ring-violet-400/40 transition-transform active:scale-95 md:hidden"
         aria-label="Add Transaction"
       >
         <Plus size={24} strokeWidth={2.5} />
@@ -896,7 +1016,7 @@ export default function TransactionsPage() {
                     onClick={() => setForm({ ...form, type: "expense" })}
                     className={`min-h-[44px] rounded-xl text-sm font-extrabold transition-all ${
                       form.type === "expense"
-                        ? "bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25"
+                        ? "bg-gradient-to-r from-violet-600 via-fuchsia-600 to-rose-500 text-white shadow-md shadow-rose-500/25"
                         : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
@@ -1014,27 +1134,30 @@ export default function TransactionsPage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 xs:grid-cols-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                       {CATEGORIES.map((cat) => {
                         const CatIcon = CATEGORY_ICONS[cat] || Tag;
                         const selected = form.category === cat;
+                        const tileStyle =
+                          CATEGORY_TILE_STYLES[cat] || CATEGORY_TILE_STYLES.Other;
                         return (
                           <button
                             key={cat}
                             type="button"
                             onClick={() => setForm({ ...form, category: cat })}
-                            className={`flex min-h-[44px] items-center gap-2 rounded-2xl px-3 py-2 text-left text-xs font-extrabold transition-all active:scale-95 ${
+                            className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-center text-[11px] font-extrabold transition-all active:scale-95 ${
                               selected
-                                ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25 ring-1 ring-indigo-500"
-                                : "bg-slate-50 text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
+                                ? "bg-indigo-500/20 text-white ring-2 ring-indigo-400 shadow-md shadow-indigo-500/20"
+                                : "bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
                             }`}
                           >
-                            <CatIcon
-                              size={15}
-                              strokeWidth={2.5}
-                              className={selected ? "text-white" : "text-slate-400"}
-                            />
-                            <span className="truncate">{cat}</span>
+                            <span
+                              data-debit-card="true"
+                              className={`flex h-8 w-8 items-center justify-center rounded-xl shadow-sm ${tileStyle}`}
+                            >
+                              <CatIcon size={15} strokeWidth={2.4} />
+                            </span>
+                            <span className="w-full truncate">{cat}</span>
                           </button>
                         );
                       })}
@@ -1115,7 +1238,7 @@ export default function TransactionsPage() {
                           })
                         }
                       />
-                      <div className="h-7 w-12 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-6 after:w-6 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300" />
+                      <div className="h-7 w-12 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-6 after:w-6 after:rounded-full after:border after:border-gray-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-emerald-500 peer-checked:after:translate-x-full peer-checked:after:border-white peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-300" />
                     </label>
                   </div>
                 )}
@@ -1128,7 +1251,7 @@ export default function TransactionsPage() {
                     className={`min-h-[50px] w-full rounded-2xl px-6 text-sm font-extrabold text-white shadow-lg transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 sm:w-auto ${
                       form.type === "income"
                         ? "bg-gradient-to-r from-emerald-600 to-teal-600 shadow-emerald-500/25 hover:from-emerald-500 hover:to-teal-500"
-                        : "bg-gradient-to-r from-indigo-600 to-violet-600 shadow-indigo-500/25 hover:from-indigo-500 hover:to-violet-500"
+                        : "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 shadow-indigo-500/30 hover:from-blue-500 hover:to-violet-500"
                     }`}
                   >
                     {saving ? "Saving..." : editingId ? "Save Changes" : "Save Transaction"}

@@ -14,14 +14,16 @@ type ThemeContextType = {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  // Default to Midnight Fintech Dark Mode across all pages
+  const [isDarkMode, setIsDarkMode] = useState(true);
   const [isColorGrade, setIsColorGrade] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("theme");
     const savedColorGrade = localStorage.getItem("colorGrade");
 
-    const darkEnabled = savedTheme === "dark";
+    // Default to dark unless user explicitly chose "light"
+    const darkEnabled = savedTheme !== "light";
     const colorGradeEnabled = savedColorGrade === "true";
 
     setIsDarkMode(darkEnabled);

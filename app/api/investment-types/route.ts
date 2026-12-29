@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
+import { requireAuth } from "@/lib/auth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 const DEFAULT_TYPES = [
@@ -12,31 +13,41 @@ const DEFAULT_TYPES = [
 ];
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
+    const userId = new ObjectId(auth.user.userId);
     const client = await clientPromise;
     const db = client.db(DB_NAME);
     const collection = db.collection("investment_types");
 
-    // Upgrade legacy short names to full forms if present
     await collection.updateMany(
-      { name: { $regex: /^FD$/i } },
+      { userId, name: { $regex: /^FD$/i } },
       { $set: { name: "Fixed Deposit" } }
     );
     await collection.updateMany(
-      { name: { $regex: /^RD$/i } },
+      { userId, name: { $regex: /^RD$/i } },
       { $set: { name: "Recurring Deposit" } }
     );
 
-    let types = await collection.find({}).sort({ createdAt: 1, name: 1 }).toArray();
+    let types = await collection
+      .find({ userId })
+      .sort({ createdAt: 1, name: 1 })
+      .toArray();
 
     if (types.length === 0) {
       const now = new Date();
       const seedDocs = DEFAULT_TYPES.map((name) => ({
+        userId,
         name,
         createdAt: now,
       }));
       await collection.insertMany(seedDocs);
-      types = await collection.find({}).sort({ createdAt: 1, name: 1 }).toArray();
+      types = await collection
+        .find({ userId })
+        .sort({ createdAt: 1, name: 1 })
+        .toArray();
     }
 
     return NextResponse.json(types);
@@ -50,7 +61,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
+    const userId = new ObjectId(auth.user.userId);
     const body = await request.json();
     const rawName = typeof body?.name === "string" ? body.name.trim() : "";
 
@@ -67,6 +82,7 @@ export async function POST(request: Request) {
 
     const escaped = rawName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const existing = await collection.findOne({
+      userId,
       name: { $regex: new RegExp(`^${escaped}$`, "i") },
     });
 
@@ -78,6 +94,7 @@ export async function POST(request: Request) {
     }
 
     const doc = {
+      userId,
       name: rawName,
       createdAt: new Date(),
     };
@@ -92,44 +109,34 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
-    console.error("Error adding investment type:", error);
+    console.error("Error creating investment type:", error);
     return NextResponse.json(
-      { error: "Failed to add investment type" },
+      { error: "Failed to create investment type" },
       { status: 500 }
     );
   }
 }
 
 export async function DELETE(request: Request) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
+    const userId = new ObjectId(auth.user.userId);
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-    const name = searchParams.get("name");
-
-    if (!id && !name) {
+    if (!id || !ObjectId.isValid(id)) {
       return NextResponse.json(
-        { error: "Type id or name is required" },
+        { error: "Valid investment type ID is required" },
         { status: 400 }
       );
     }
 
     const client = await clientPromise;
     const db = client.db(DB_NAME);
-    const collection = db.collection("investment_types");
-
-    let filter: Record<string, unknown>;
-    if (id && ObjectId.isValid(id)) {
-      filter = { _id: new ObjectId(id) };
-    } else if (name) {
-      filter = { name: name.trim() };
-    } else {
-      return NextResponse.json(
-        { error: "Invalid type identifier" },
-        { status: 400 }
-      );
-    }
-
-    const result = await collection.deleteOne(filter);
+    const result = await db
+      .collection("investment_types")
+      .deleteOne({ _id: new ObjectId(id), userId });
 
     if (result.deletedCount === 0) {
       return NextResponse.json(

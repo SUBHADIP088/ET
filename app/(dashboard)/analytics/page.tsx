@@ -28,6 +28,7 @@ import {
   Plane,
   ShoppingCart,
 } from "lucide-react";
+import AnalyticsInsightsVisuals from "@/components/analytics/AnalyticsInsightsVisuals";
 
 interface Expense {
   _id: string;
@@ -93,6 +94,19 @@ const CATEGORIES = [
   "Groceries",
   "Other",
 ];
+
+const CATEGORY_TILE_STYLES: Record<string, string> = {
+  Shopping: "bg-gradient-to-br from-orange-500 to-amber-600 text-white",
+  Food: "bg-gradient-to-br from-amber-500 to-yellow-600 text-white",
+  Transport: "bg-gradient-to-br from-cyan-500 to-sky-600 text-white",
+  Bills: "bg-gradient-to-br from-blue-500 to-indigo-600 text-white",
+  Entertainment: "bg-gradient-to-br from-violet-500 to-purple-600 text-white",
+  Healthcare: "bg-gradient-to-br from-rose-500 to-pink-600 text-white",
+  Education: "bg-gradient-to-br from-indigo-500 to-blue-600 text-white",
+  Travel: "bg-gradient-to-br from-teal-500 to-cyan-600 text-white",
+  Groceries: "bg-gradient-to-br from-lime-500 to-emerald-600 text-white",
+  Other: "bg-gradient-to-br from-slate-600 to-slate-700 text-white",
+};
 
 const CATEGORY_ICONS: Record<string, any> = {
   Food: Utensils,
@@ -543,6 +557,19 @@ export default function AnalyticsPage() {
             />
           </div>
 
+          {/* Midnight Fintech Visuals: Spending Trend + Category Donut + Smart Insight */}
+          <AnalyticsInsightsVisuals
+            expenses={monthlyExpenses}
+            monthlyIncomeTotal={monthlyIncomeTotal}
+            monthlySpent={monthlySpent}
+            monthlySavings={monthlySavings}
+            weeklyPoints={weeks.map((week, idx) => ({
+              label: `Week ${idx + 1}`,
+              spent: getWeekSpent(week),
+            }))}
+            monthLabel={`${monthName} ${selectedYear}`}
+          />
+
           {/* Weekly Budgets Card */}
           <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
             <div className="border-b border-slate-100 bg-slate-50/50 p-5 sm:px-8 sm:py-6">
@@ -561,6 +588,70 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
+            {/* Total Monthly Budget Limit Hero Banner (image_e08a21 style) */}
+            {(() => {
+              const totalBudgetLimit = weeks.reduce(
+                (s, w) => s + (Number(w.budget) || 0),
+                0
+              );
+              const totalWeeklySpent = weeks.reduce(
+                (s, w) => s + getWeekSpent(w),
+                0
+              );
+              const totalRemaining = totalBudgetLimit - totalWeeklySpent;
+              const pct =
+                totalBudgetLimit > 0
+                  ? Math.round((totalWeeklySpent / totalBudgetLimit) * 100)
+                  : 0;
+              return totalBudgetLimit > 0 ? (
+                <div className="p-5 pb-2 sm:px-8 sm:pt-6">
+                  <div
+                    data-debit-card="true"
+                    className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#172542] via-[#201E46] to-[#341948] p-5 text-white shadow-lg ring-1 ring-violet-400/25"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-300/80">
+                          Total Monthly Budget Limit
+                        </p>
+                        <p className="mt-1 text-2xl font-black tracking-tight tabular-nums sm:text-3xl">
+                          ₹{totalBudgetLimit.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                      <span
+                        className={`rounded-xl px-3 py-1.5 text-xs font-extrabold ring-1 tabular-nums ${
+                          totalRemaining >= 0
+                            ? "bg-amber-500/20 text-amber-300 ring-amber-400/35"
+                            : "bg-rose-500/20 text-rose-300 ring-rose-400/35"
+                        }`}
+                      >
+                        {totalRemaining >= 0
+                          ? `₹${totalRemaining.toLocaleString("en-IN")} Remaining`
+                          : `₹${Math.abs(totalRemaining).toLocaleString("en-IN")} Over`}
+                      </span>
+                    </div>
+                    <div className="mt-4 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        style={{ width: `${Math.min(pct, 100)}%` }}
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          pct > 100
+                            ? "bg-gradient-to-r from-rose-500 to-red-500"
+                            : "bg-gradient-to-r from-violet-500 via-pink-500 to-amber-400"
+                        }`}
+                      />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-xs font-semibold text-slate-300 tabular-nums">
+                      <span>
+                        ₹{totalWeeklySpent.toLocaleString("en-IN")} spent of ₹
+                        {totalBudgetLimit.toLocaleString("en-IN")}
+                      </span>
+                      <span className="font-extrabold text-amber-300">{pct}%</span>
+                    </div>
+                  </div>
+                </div>
+              ) : null;
+            })()}
+
             <div className="divide-y divide-slate-100">
               {weeks.map((week, index) => {
                 const spent = getWeekSpent(week);
@@ -568,12 +659,17 @@ export default function AnalyticsPage() {
                 const isOver = balance < 0;
                 const percentSpent =
                   week.budget > 0 ? (spent / week.budget) * 100 : 0;
+                const isNearLimit = !isOver && percentSpent >= 80;
                 const barWidth = Math.min(percentSpent, 100);
 
                 return (
                   <div
                     key={week.id}
-                    className="p-5 transition hover:bg-slate-50/50 sm:p-6 sm:px-8"
+                    className={`p-5 transition sm:p-6 sm:px-8 ${
+                      isNearLimit
+                        ? "bg-amber-50/50 ring-1 ring-inset ring-amber-400/35"
+                        : "hover:bg-slate-50/50"
+                    }`}
                   >
                     <div className="grid gap-5 md:grid-cols-12 md:items-center md:gap-6">
                       <div className="md:col-span-3">
@@ -701,7 +797,7 @@ export default function AnalyticsPage() {
                       className="flex flex-col justify-between gap-4 p-5 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-center sm:px-8 sm:py-5"
                     >
                       <div className="flex items-start gap-4 sm:items-center">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-500 ring-1 ring-inset ring-slate-200">
+                        <div data-debit-card="true" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${CATEGORY_TILE_STYLES[expense.category] || CATEGORY_TILE_STYLES.Other}`}>
                           <CategoryIcon size={16} strokeWidth={2.5} />
                         </div>
                         <div>
@@ -810,7 +906,7 @@ export default function AnalyticsPage() {
 
           <button
             onClick={() => handleDayClick(new Date())}
-            className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xl shadow-indigo-600/35 ring-4 ring-white/90 transition-transform active:scale-95 md:hidden"
+            className="fixed bottom-24 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xl shadow-indigo-600/35 ring-2 ring-violet-400/40 transition-transform active:scale-95 md:hidden"
             aria-label="Add Transaction"
           >
             <Plus size={24} strokeWidth={2.5} />
@@ -1267,7 +1363,7 @@ function AnalyticsHeroCard({
       : variant === "emerald"
       ? {
           gradient:
-            "bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-900 ring-emerald-400/25",
+            "bg-gradient-to-br from-[#1D1E42] via-[#152D40] to-[#11434A] ring-emerald-400/25",
           orb: "bg-emerald-400/25",
           iconWrap: "bg-emerald-400/15 text-emerald-300 ring-emerald-300/30",
           valueColor: "text-emerald-300",

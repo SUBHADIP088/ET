@@ -488,21 +488,36 @@ export default function InvestmentFormPanel({
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
             {availableTypeNames.map((t) => {
               const selected = type === t;
+              const upper = t.toUpperCase();
+              const accentClass = upper.includes("STOCK")
+                ? selected
+                  ? "bg-violet-500/20 text-violet-200 ring-2 ring-violet-400"
+                  : "bg-violet-500/10 text-slate-300 ring-1 ring-violet-400/25 hover:bg-violet-500/15"
+                : upper.includes("GOLD") || upper.includes("FIXED")
+                ? selected
+                  ? "bg-amber-500/20 text-amber-200 ring-2 ring-amber-400"
+                  : "bg-amber-500/10 text-slate-300 ring-1 ring-amber-400/25 hover:bg-amber-500/15"
+                : upper.includes("BOND")
+                ? selected
+                  ? "bg-blue-500/20 text-blue-200 ring-2 ring-blue-400"
+                  : "bg-blue-500/10 text-slate-300 ring-1 ring-blue-400/25 hover:bg-blue-500/15"
+                : selected
+                ? "bg-teal-500/20 text-teal-200 ring-2 ring-teal-400"
+                : "bg-teal-500/10 text-slate-300 ring-1 ring-teal-400/25 hover:bg-teal-500/15";
+
               return (
                 <button
                   key={t}
                   type="button"
+                  data-debit-card="true"
                   onClick={() => setType(t)}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all active:scale-95 ${
-                    selected
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
-                      : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
-                  }`}
+                  className={`flex min-h-[60px] flex-col items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-center text-xs font-extrabold transition-all active:scale-95 ${accentClass}`}
                 >
-                  {t}
+                  <TrendingUp size={16} strokeWidth={2.4} />
+                  <span className="leading-tight">{t}</span>
                 </button>
               );
             })}
@@ -976,7 +991,7 @@ export default function InvestmentFormPanel({
         <button
           type="submit"
           disabled={saving}
-          className="min-h-[48px] w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 px-8 text-sm font-extrabold text-white shadow-lg shadow-indigo-500/25 transition hover:from-indigo-500 hover:to-violet-500 active:scale-[0.98] disabled:opacity-50 sm:w-auto"
+          className="min-h-[48px] w-full rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-600 px-8 text-sm font-extrabold text-white shadow-lg shadow-teal-500/25 transition hover:from-emerald-400 hover:via-teal-400 hover:to-blue-500 active:scale-[0.98] disabled:opacity-50 sm:w-auto"
         >
           {saving
             ? "Saving..."

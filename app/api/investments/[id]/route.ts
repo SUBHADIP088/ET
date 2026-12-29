@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
+import { requireAuth } from "@/lib/auth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -59,6 +60,10 @@ function sanitizeInterests(entries: unknown) {
 }
 
 export async function GET(request: Request, { params }: Params) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+  const userId = new ObjectId(auth.user.userId);
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -69,7 +74,7 @@ export async function GET(request: Request, { params }: Params) {
     const db = client.db(DB_NAME);
     const investment = await db
       .collection("investments")
-      .findOne({ _id: new ObjectId(id) });
+      .findOne({ _id: new ObjectId(id), userId });
 
     if (!investment) {
       return NextResponse.json({ error: "Investment not found" }, { status: 404 });
@@ -86,6 +91,10 @@ export async function GET(request: Request, { params }: Params) {
 }
 
 export async function PUT(request: Request, { params }: Params) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+  const userId = new ObjectId(auth.user.userId);
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -208,7 +217,7 @@ export async function PUT(request: Request, { params }: Params) {
 
     const result = await db
       .collection("investments")
-      .updateOne({ _id: new ObjectId(id) }, { $set: updateDoc });
+      .updateOne({ _id: new ObjectId(id), userId }, { $set: updateDoc });
 
     if (result.matchedCount === 0) {
       return NextResponse.json({ error: "Investment not found" }, { status: 404 });
@@ -216,7 +225,7 @@ export async function PUT(request: Request, { params }: Params) {
 
     const updated = await db
       .collection("investments")
-      .findOne({ _id: new ObjectId(id) });
+      .findOne({ _id: new ObjectId(id), userId });
 
     return NextResponse.json({
       message: "Investment updated successfully",
@@ -232,6 +241,10 @@ export async function PUT(request: Request, { params }: Params) {
 }
 
 export async function PATCH(request: Request, { params }: Params) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+  const userId = new ObjectId(auth.user.userId);
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -252,7 +265,7 @@ export async function PATCH(request: Request, { params }: Params) {
     ) {
       const arrayField =
         body.toggleEntry.kind === "sub" ? "subInvestments" : "interests";
-      const existing = await collection.findOne({ _id: new ObjectId(id) });
+      const existing = await collection.findOne({ _id: new ObjectId(id), userId });
       if (!existing) {
         return NextResponse.json({ error: "Investment not found" }, { status: 404 });
       }
@@ -265,11 +278,11 @@ export async function PATCH(request: Request, { params }: Params) {
       );
 
       await collection.updateOne(
-        { _id: new ObjectId(id) },
+        { _id: new ObjectId(id), userId },
         { $set: { [arrayField]: updatedList, updatedAt: new Date() } }
       );
 
-      const updated = await collection.findOne({ _id: new ObjectId(id) });
+      const updated = await collection.findOne({ _id: new ObjectId(id), userId });
       return NextResponse.json({
         message: "Entry status updated",
         investment: updated,
@@ -295,7 +308,7 @@ export async function PATCH(request: Request, { params }: Params) {
     patchFields.updatedAt = new Date();
 
     const result = await collection.updateOne(
-      { _id: new ObjectId(id) },
+      { _id: new ObjectId(id), userId },
       { $set: patchFields }
     );
 
@@ -303,7 +316,7 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Investment not found" }, { status: 404 });
     }
 
-    const updated = await collection.findOne({ _id: new ObjectId(id) });
+    const updated = await collection.findOne({ _id: new ObjectId(id), userId });
 
     return NextResponse.json({
       message: "Investment updated",
@@ -319,6 +332,10 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+  const userId = new ObjectId(auth.user.userId);
+
   try {
     const { id } = await params;
     if (!ObjectId.isValid(id)) {
@@ -330,7 +347,7 @@ export async function DELETE(request: Request, { params }: Params) {
 
     const result = await db
       .collection("investments")
-      .deleteOne({ _id: new ObjectId(id) });
+      .deleteOne({ _id: new ObjectId(id), userId });
 
     if (result.deletedCount === 0) {
       return NextResponse.json({ error: "Investment not found" }, { status: 404 });

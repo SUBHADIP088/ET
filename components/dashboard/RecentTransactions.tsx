@@ -44,6 +44,19 @@ const CATEGORY_ICONS: Record<string, any> = {
   Other: Tag,
 };
 
+const CATEGORY_TILE_STYLES: Record<string, string> = {
+  Shopping: "bg-gradient-to-br from-orange-500 to-amber-600 text-white",
+  Food: "bg-gradient-to-br from-amber-500 to-yellow-600 text-white",
+  Transport: "bg-gradient-to-br from-cyan-500 to-sky-600 text-white",
+  Bills: "bg-gradient-to-br from-blue-500 to-indigo-600 text-white",
+  Entertainment: "bg-gradient-to-br from-violet-500 to-purple-600 text-white",
+  Healthcare: "bg-gradient-to-br from-rose-500 to-pink-600 text-white",
+  Education: "bg-gradient-to-br from-indigo-500 to-blue-600 text-white",
+  Travel: "bg-gradient-to-br from-teal-500 to-cyan-600 text-white",
+  Groceries: "bg-gradient-to-br from-lime-500 to-emerald-600 text-white",
+  Other: "bg-gradient-to-br from-slate-600 to-slate-700 text-white",
+};
+
 function groupTransactions(transactions: Transaction[]) {
   const grouped: {
     month: string;
@@ -135,6 +148,7 @@ export default function RecentTransactions({
 }) {
   const groupedData = groupTransactions(transactions);
 
+  const [viewMode, setViewMode] = useState<"latest" | "grouped">("latest");
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
   const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
@@ -164,13 +178,41 @@ export default function RecentTransactions({
             </p>
           </div>
         </div>
-        <Link
-          href="/expenses"
-          className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-extrabold text-indigo-600 transition hover:bg-indigo-100"
-        >
-          View all
-          <ArrowUpRight size={14} strokeWidth={2.5} />
-        </Link>
+        <div className="flex items-center gap-2">
+          {transactions.length > 0 && (
+            <div className="flex rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode("latest")}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  viewMode === "latest"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                Latest
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("grouped")}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition ${
+                  viewMode === "grouped"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                By Date
+              </button>
+            </div>
+          )}
+          <Link
+            href="/expenses"
+            className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-extrabold text-blue-600 transition hover:bg-blue-100"
+          >
+            View All
+            <ArrowUpRight size={14} strokeWidth={2.5} />
+          </Link>
+        </div>
       </div>
 
       {transactions.length === 0 ? (
@@ -184,6 +226,55 @@ export default function RecentTransactions({
           <p className="mt-1 text-xs font-medium text-slate-500">
             Add your first transaction to see it here.
           </p>
+        </div>
+      ) : viewMode === "latest" ? (
+        <div className="divide-y divide-slate-100 px-4 py-2 sm:px-6">
+          {transactions.slice(0, 6).map((txn) => {
+            const isIncome = txn.type === "income";
+            const PrimaryIcon = isIncome
+              ? ArrowDownToLine
+              : CATEGORY_ICONS[txn.category] || ReceiptText;
+            const tileStyle = isIncome
+              ? "bg-gradient-to-br from-emerald-500 to-green-600 text-white"
+              : CATEGORY_TILE_STYLES[txn.category] || CATEGORY_TILE_STYLES.Other;
+
+            return (
+              <div
+                key={txn._id}
+                className="flex items-center justify-between gap-3 py-3.5 transition hover:opacity-95"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    data-debit-card="true"
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${tileStyle}`}
+                  >
+                    <PrimaryIcon strokeWidth={2.4} className="h-4 w-4 sm:h-5 sm:w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">
+                      {txn.title}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-slate-500">
+                      {new Date(txn.date).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                      })}{" "}
+                      · {txn.category}
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p
+                    className={`text-sm font-extrabold tabular-nums ${
+                      isIncome ? "text-emerald-600" : "text-slate-900"
+                    }`}
+                  >
+                    {isIncome ? "+" : "-"}₹{txn.amount.toLocaleString("en-IN")}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-4 p-4 sm:p-6">
@@ -208,12 +299,12 @@ export default function RecentTransactions({
                     <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-bold tabular-nums">
                       {month.incomeTotal > 0 && (
                         <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-emerald-600 ring-1 ring-emerald-100">
-                          + ₹{month.incomeTotal.toLocaleString("en-IN")}
+                          +₹{month.incomeTotal.toLocaleString("en-IN")}
                         </span>
                       )}
                       {month.expenseTotal > 0 && (
                         <span className="rounded-lg bg-rose-50 px-2.5 py-1 text-rose-600 ring-1 ring-rose-100">
-                          - ₹{month.expenseTotal.toLocaleString("en-IN")}
+                          -₹{month.expenseTotal.toLocaleString("en-IN")}
                         </span>
                       )}
                     </div>
@@ -251,12 +342,12 @@ export default function RecentTransactions({
                               <div className="flex items-center gap-1.5 text-xs font-bold tabular-nums">
                                 {week.incomeTotal > 0 && (
                                   <span className="rounded-md bg-white px-2 py-0.5 text-emerald-600">
-                                    + ₹{week.incomeTotal.toLocaleString("en-IN")}
+                                    +₹{week.incomeTotal.toLocaleString("en-IN")}
                                   </span>
                                 )}
                                 {week.expenseTotal > 0 && (
                                   <span className="rounded-md bg-white px-2 py-0.5 text-rose-600">
-                                    - ₹{week.expenseTotal.toLocaleString("en-IN")}
+                                    -₹{week.expenseTotal.toLocaleString("en-IN")}
                                   </span>
                                 )}
                               </div>
@@ -294,12 +385,12 @@ export default function RecentTransactions({
                                         <div className="flex items-center gap-2 text-xs font-bold tabular-nums">
                                           {day.incomeTotal > 0 && (
                                             <span className="text-emerald-600">
-                                              + ₹{day.incomeTotal.toLocaleString("en-IN")}
+                                              +₹{day.incomeTotal.toLocaleString("en-IN")}
                                             </span>
                                           )}
                                           {day.expenseTotal > 0 && (
                                             <span className="text-rose-600">
-                                              - ₹{day.expenseTotal.toLocaleString("en-IN")}
+                                              -₹{day.expenseTotal.toLocaleString("en-IN")}
                                             </span>
                                           )}
                                         </div>
@@ -321,6 +412,10 @@ export default function RecentTransactions({
                                             ? ArrowDownToLine
                                             : CATEGORY_ICONS[txn.category] ||
                                               ReceiptText;
+                                          const tileStyle = isIncome
+                                            ? "bg-gradient-to-br from-emerald-500 to-green-600 text-white"
+                                            : CATEGORY_TILE_STYLES[txn.category] ||
+                                              CATEGORY_TILE_STYLES.Other;
 
                                           return (
                                             <div
@@ -329,14 +424,11 @@ export default function RecentTransactions({
                                             >
                                               <div className="flex items-center gap-3.5">
                                                 <div
-                                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ${
-                                                    isIncome
-                                                      ? "bg-emerald-100 text-emerald-700 ring-emerald-200"
-                                                      : "bg-white text-slate-600 ring-slate-200"
-                                                  }`}
+                                                  data-debit-card="true"
+                                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${tileStyle}`}
                                                 >
                                                   <PrimaryIcon
-                                                    strokeWidth={2.5}
+                                                    strokeWidth={2.4}
                                                     className="h-4 w-4 sm:h-5 sm:w-5"
                                                   />
                                                 </div>
@@ -362,7 +454,7 @@ export default function RecentTransactions({
                                                       : "text-slate-900"
                                                   }`}
                                                 >
-                                                  {isIncome ? "+" : "-"} ₹
+                                                  {isIncome ? "+" : "-"}₹
                                                   {txn.amount.toLocaleString("en-IN")}
                                                 </p>
                                                 <p className="mt-0.5 text-[10px] font-semibold text-slate-400">

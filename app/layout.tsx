@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Expense Tracker",
-  description: "Track your personal finances with a premium experience",
+  title: "ET · Expense Tracker",
+  description: "Track your personal finances, budgets, and investments with a modern dark fintech experience",
 };
 
 export default function RootLayout({
@@ -27,9 +27,9 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 selection:bg-indigo-100 selection:text-indigo-900 transition-colors duration-300">
+      <body className="min-h-full flex flex-col bg-[#0B1120] text-slate-100 selection:bg-violet-500/30 selection:text-white transition-colors duration-300">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

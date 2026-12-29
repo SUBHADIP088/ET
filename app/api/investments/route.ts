@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
+import { requireAuth } from "@/lib/auth";
 
 const DB_NAME = process.env.MONGODB_DB || "expense_tracker";
 
@@ -55,12 +56,16 @@ function sanitizeInterests(entries: unknown) {
 }
 
 export async function GET() {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
+    const userId = new ObjectId(auth.user.userId);
     const client = await clientPromise;
     const db = client.db(DB_NAME);
     const investments = await db
       .collection("investments")
-      .find({})
+      .find({ userId })
       .sort({ startDate: -1, createdAt: -1 })
       .toArray();
 
@@ -75,7 +80,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireAuth();
+  if (auth.error) return auth.error;
+
   try {
+    const userId = new ObjectId(auth.user.userId);
     const body = await request.json();
     const {
       name,
@@ -184,6 +193,7 @@ export async function POST(request: Request) {
     const db = client.db(DB_NAME);
 
     const investment = {
+      userId,
       name: trimmedName,
       startDate: parsedStartDate,
       amount: numericAmount,
