@@ -308,6 +308,40 @@ export default function AnalyticsPage() {
       .reduce((sum, expense) => sum + expense.amount, 0);
   }
 
+  function getDayIncome(date: Date) {
+    return incomes
+      .filter((income) => {
+        const incomeDate = new Date(income.date);
+        return (
+          incomeDate.getFullYear() === date.getFullYear() &&
+          incomeDate.getMonth() === date.getMonth() &&
+          incomeDate.getDate() === date.getDate()
+        );
+      })
+      .reduce((sum, income) => sum + income.amount, 0);
+  }
+
+  function getDayExcluded(date: Date) {
+    return expenses
+      .filter((expense) => {
+        if (expense.showInWeeklyBudget !== false) return false;
+        const expenseDate = new Date(expense.date);
+        return (
+          expenseDate.getFullYear() === date.getFullYear() &&
+          expenseDate.getMonth() === date.getMonth() &&
+          expenseDate.getDate() === date.getDate()
+        );
+      })
+      .reduce((sum, expense) => sum + expense.amount, 0);
+  }
+
+  function getMobileAmountClass(amount: number) {
+    if (amount >= 100000) return "break-all text-[8px]";
+    if (amount >= 10000) return "text-[8.5px]";
+    if (amount >= 1000) return "text-[9.5px]";
+    return "text-[10px]";
+  }
+
   function getCalendarDays() {
     if (!monthlyData) return [];
     const firstDay = new Date(monthlyData.year, monthlyData.month - 1, 1);
@@ -838,14 +872,28 @@ export default function AnalyticsPage() {
 
       {/* ================= CALENDAR VIEW ================= */}
       {view === "calendar" && (
-        <div className="space-y-6">
-          <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-end gap-3 px-1 text-[11px] font-bold text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+              Income
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+              Spent
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+              Excluded
+            </span>
+          </div>
+          <div className="-mx-1 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5 sm:mx-0 sm:rounded-3xl">
             <div className="w-full">
               <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/50">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
                   <div
                     key={day}
-                    className="py-3.5 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:text-xs"
+                    className="py-3 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500 sm:py-3.5 sm:text-xs"
                   >
                     <span className="hidden sm:inline">{day}</span>
                     <span className="sm:hidden">{day.charAt(0)}</span>
@@ -859,20 +907,24 @@ export default function AnalyticsPage() {
                     date.getFullYear() === monthlyData.year;
                   const isToday =
                     new Date().toDateString() === date.toDateString();
+                  const income = getDayIncome(date);
+                  const hasIncome = income > 0;
                   const spent = getDaySpent(date);
                   const hasSpent = spent > 0;
+                  const excluded = getDayExcluded(date);
+                  const hasExcluded = excluded > 0;
 
                   return (
                     <div
                       key={index}
                       onClick={() => handleDayClick(date)}
-                      className={`min-h-[82px] cursor-pointer bg-white p-1.5 transition hover:bg-indigo-50 sm:min-h-[132px] sm:p-3 ${
+                      className={`min-h-[82px] min-w-0 cursor-pointer bg-white px-0.5 py-1.5 transition hover:bg-indigo-50 sm:min-h-[132px] sm:p-3 ${
                         !isCurrentMonth ? "opacity-40" : ""
                       }`}
                     >
                       <div className="flex flex-col items-center sm:flex-row sm:justify-between">
                         <span
-                          className={`flex h-7 w-7 items-center justify-center rounded-xl text-xs font-extrabold sm:text-sm ${
+                          className={`flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-extrabold sm:h-7 sm:w-7 sm:rounded-xl sm:text-sm ${
                             isToday
                               ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/30"
                               : "text-slate-700"
@@ -885,16 +937,74 @@ export default function AnalyticsPage() {
                           className="hidden text-indigo-400 opacity-0 transition-opacity hover:opacity-100 sm:block"
                         />
                       </div>
-                      {isCurrentMonth && hasSpent && (
-                        <div className="mt-2 flex justify-center sm:block">
-                          <div className="truncate rounded-lg border border-rose-100 bg-rose-50 px-1.5 py-1 text-center sm:px-2 sm:py-1.5 sm:text-left">
-                            <p className="hidden text-[9px] font-extrabold uppercase tracking-wider text-rose-500 sm:block">
-                              Spent
-                            </p>
-                            <p className="truncate text-[10px] font-extrabold text-rose-700 tabular-nums sm:text-xs">
-                              ₹{spent.toLocaleString("en-IN")}
-                            </p>
-                          </div>
+                      {isCurrentMonth && (hasIncome || hasSpent || hasExcluded) && (
+                        <div className="mt-1.5 w-full space-y-1 sm:mt-2 sm:space-y-1.5">
+                          {hasIncome && (
+                            <div
+                              title={`Income: ₹${income.toLocaleString("en-IN")}`}
+                              className="w-full rounded-md border border-emerald-100 bg-emerald-50 px-0.5 py-1 text-center sm:rounded-lg sm:px-2 sm:py-1.5 sm:text-left"
+                            >
+                              <p className="hidden text-[9px] font-extrabold uppercase tracking-wider text-emerald-600 sm:block">
+                                Income
+                              </p>
+                              <p
+                                className={`font-extrabold leading-tight tracking-tighter text-emerald-700 tabular-nums sm:text-xs sm:tracking-normal ${getMobileAmountClass(
+                                  income
+                                )}`}
+                              >
+                                <span className="sm:hidden">
+                                  +₹{Math.round(income).toLocaleString("en-IN")}
+                                </span>
+                                <span className="hidden sm:inline">
+                                  +₹{income.toLocaleString("en-IN")}
+                                </span>
+                              </p>
+                            </div>
+                          )}
+                          {hasSpent && (
+                            <div
+                              title={`Spent: ₹${spent.toLocaleString("en-IN")}`}
+                              className="w-full rounded-md border border-rose-100 bg-rose-50 px-0.5 py-1 text-center sm:rounded-lg sm:px-2 sm:py-1.5 sm:text-left"
+                            >
+                              <p className="hidden text-[9px] font-extrabold uppercase tracking-wider text-rose-500 sm:block">
+                                Spent
+                              </p>
+                              <p
+                                className={`font-extrabold leading-tight tracking-tighter text-rose-700 tabular-nums sm:text-xs sm:tracking-normal ${getMobileAmountClass(
+                                  spent
+                                )}`}
+                              >
+                                <span className="sm:hidden">
+                                  ₹{Math.round(spent).toLocaleString("en-IN")}
+                                </span>
+                                <span className="hidden sm:inline">
+                                  ₹{spent.toLocaleString("en-IN")}
+                                </span>
+                              </p>
+                            </div>
+                          )}
+                          {hasExcluded && (
+                            <div
+                              title={`Excluded: ₹${excluded.toLocaleString("en-IN")}`}
+                              className="w-full rounded-md border border-amber-200/70 bg-amber-50 px-0.5 py-1 text-center sm:rounded-lg sm:px-2 sm:py-1.5 sm:text-left"
+                            >
+                              <p className="hidden text-[9px] font-extrabold uppercase tracking-wider text-amber-600 sm:block">
+                                Excluded
+                              </p>
+                              <p
+                                className={`font-extrabold leading-tight tracking-tighter text-amber-700 tabular-nums sm:text-xs sm:tracking-normal ${getMobileAmountClass(
+                                  excluded
+                                )}`}
+                              >
+                                <span className="sm:hidden">
+                                  ₹{Math.round(excluded).toLocaleString("en-IN")}
+                                </span>
+                                <span className="hidden sm:inline">
+                                  ₹{excluded.toLocaleString("en-IN")}
+                                </span>
+                              </p>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
